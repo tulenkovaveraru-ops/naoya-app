@@ -519,7 +519,60 @@
 
     .toast-banner { position: fixed; top: calc(var(--safe-top) + 64px); left: 50%; transform: translateX(-50%); background: var(--bg-surface); color: var(--text-on-surface); padding: 7px 15px; border-radius: 999px; font-size: 12px; font-weight: 700; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90%; text-align: center; box-shadow: var(--shadow-editorial); }
     .toast-banner.show { opacity: 1; }
-      .msg-flash .bubble { animation: msgFlash 1.1s ease 2; }
+      /* ===== БЮДЖЕТ v2 ===== */
+    .fin-hero { position: relative; width: 190px; height: 190px; margin: 4px auto 6px; cursor: pointer; }
+    .fin-ring { width: 100%; height: 100%; }
+    .fin-ring-bg { fill: none; stroke: rgba(226,216,204,0.16); stroke-width: 9; }
+    .fin-ring-fg { fill: none; stroke: var(--bg-sand); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.9s cubic-bezier(0.22,1,0.36,1), stroke 0.4s; }
+    .fin-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 30px; pointer-events: none; }
+    .fin-ring-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+    .fin-ring-val { font-family: var(--font-display); font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--text-primary); }
+    .fin-ring-sub { font-size: 10.5px; color: var(--text-secondary); margin-top: 3px; line-height: 1.25; }
+    .fin-month-row { display: flex; align-items: center; justify-content: center; gap: 14px; font-weight: 700; font-size: 13px; text-transform: capitalize; margin-bottom: 8px; }
+    .fin-month-row .regen-link { font-size: 20px; padding: 0 8px; }
+    .fin-chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 10px; }
+    .fin-chip { background: var(--bg-surface); color: var(--text-on-surface); border-radius: 14px; padding: 8px 11px; display: flex; flex-direction: column; gap: 1px; animation: blockRise 0.4s both; }
+    .fin-chip b { font-size: 10.5px; opacity: 0.72; font-weight: 700; }
+    .fin-chip span { font-family: var(--font-display); font-size: 19px; font-weight: 700; }
+    .fin-chip.good { background: var(--ok-bg); color: var(--ok-text); }
+    .fin-chip.bad { background: var(--err-bg); color: var(--err-text); }
+    .fin-cats { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .fin-cat-row { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+    .fin-cat-bar { height: 7px; border-radius: 99px; background: rgba(226,216,204,0.14); overflow: hidden; }
+    .fin-cat-bar i { display: block; height: 100%; background: var(--bg-sand); border-radius: 99px; transform-origin: left; animation: barGrow 0.7s cubic-bezier(0.22,1,0.36,1) both; }
+    .fin-cat-sum { font-weight: 700; font-size: 11.5px; }
+    .fin-add { background: rgba(0,0,0,0.14); border-radius: 16px; padding: 10px; margin: 6px 0 10px; }
+    .fin-amount-row { display: flex; gap: 6px; margin-bottom: 8px; }
+    .fin-amount { flex: 1.3; font-size: 18px; font-weight: 700; }
+    .fin-date { flex: 1; }
+    .fin-cat-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .fin-cat-pill { border: 1px solid var(--border-soft); background: transparent; color: var(--text-primary); border-radius: 999px; padding: 6px 10px; font-family: var(--font-ui); font-size: 12px; font-weight: 700; cursor: pointer; transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1), background 0.2s; }
+    .fin-cat-pill.on { background: var(--bg-sand); color: var(--text-on-sand); transform: scale(1.06); }
+    .fin-day { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-muted); margin: 10px 2px 4px; text-transform: capitalize; }
+    .fin-exp { cursor: pointer; }
+    .fin-exp-ic { font-size: 18px; }
+    .fin-exp-name { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+    .fin-exp-name small { font-size: 10.5px; opacity: 0.6; }
+
+    /* ===== АНИМАЦИИ v2 ===== */
+    @keyframes paneIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    @keyframes blockRise { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+    @keyframes barGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes stickerPop { 0% { transform: scale(0.25) rotate(-10deg); opacity: 0; } 55% { transform: scale(1.14) rotate(4deg); opacity: 1; } 78% { transform: scale(0.96) rotate(-2deg); } 100% { transform: scale(1) rotate(0); } }
+    @keyframes typingDots { from { width: 0; } to { width: 1.15em; } }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .tab-pane.active { animation: paneIn 0.34s cubic-bezier(0.22,1,0.36,1); }
+    .tab-pane.active .editorial-block { animation: blockRise 0.5s cubic-bezier(0.22,1,0.36,1) both; }
+    .tab-pane.active .editorial-block:nth-child(2) { animation-delay: 0.06s; }
+    .tab-pane.active .editorial-block:nth-child(3) { animation-delay: 0.12s; }
+    .typing-indicator::after { content: '...'; display: inline-block; overflow: hidden; vertical-align: bottom; width: 1.15em; animation: typingDots 1.1s steps(4, end) infinite; }
+    .bubble.sticker-bubble img.chat-sticker { animation: stickerPop 0.55s cubic-bezier(0.34,1.56,0.64,1); transform-origin: 30% 80%; }
+    .modal-backdrop.open { animation: fadeIn 0.2s ease-out; }
+    .modal-backdrop.open .modal-card { animation: modalIn 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    body.no-fx *, body.no-fx *::before, body.no-fx *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    @media (prefers-reduced-motion: reduce) { body *, body *::before, body *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+    .msg-flash .bubble { animation: msgFlash 1.1s ease 2; }
     @keyframes msgFlash { 0%,100% { box-shadow: 0 0 0 0 rgba(181,155,121,0); } 50% { box-shadow: 0 0 0 7px rgba(181,155,121,0.55); } }
   </style>
 </head>
@@ -613,7 +666,7 @@
       <section id="pane-chat" class="tab-pane active">
         <div id="chat-messages" class="chat-messages"></div>
         <div style="padding: 0 12px 4px;">
-          <div id="typing-indicator" class="typing-indicator">печатает...</div>
+          <div id="typing-indicator" class="typing-indicator">печатает</div>
         </div>
 
         <div id="edit-mode-bar" class="edit-mode-bar">
@@ -794,24 +847,13 @@
               <button type="button" class="soft-btn sand spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="openFinanceManageModal()">Управление</button>
             </div>
 
-            <div class="finance-bento">
-              <div class="fin-tile t-cream spring-btn" onclick="editMonthlyBudget()">
-                <span class="fin-tile-lbl">Бюджет месяца (нажми)</span>
-                <span class="fin-tile-val" id="fin-total-budget">0 ₽</span>
-              </div>
-              <div class="fin-tile t-sand spring-btn" onclick="openFinanceManageModal()">
-                <span class="fin-tile-lbl">Остаток</span>
-                <span class="fin-tile-val" id="fin-remaining">0 ₽</span>
-              </div>
-              <div class="fin-tile t-sand spring-btn" onclick="editCustomDailyLimit()">
-                <span class="fin-tile-lbl">Лимит на день</span>
-                <span class="fin-tile-val" id="fin-daily-limit">0 ₽</span>
-              </div>
-              <div class="fin-tile t-cream spring-btn" onclick="clearAllExpensesConfirm()">
-                <span class="fin-tile-lbl">Потрачено (сбросить)</span>
-                <span class="fin-tile-val" id="fin-spent-today">0 ₽</span>
-              </div>
+            <div class="fin-hero spring-btn" onclick="openFinanceManageModal()">
+              <svg class="fin-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="fin-ring-bg" cx="60" cy="60" r="52"></circle><circle id="fin-ring-fg" class="fin-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73" transform="rotate(-90 60 60)"></circle></svg>
+              <div class="fin-ring-center"><span id="fin-ring-lbl" class="fin-ring-lbl">осталось</span><span id="fin-remaining" class="fin-ring-val">0 ₽</span><span id="fin-ring-sub" class="fin-ring-sub"></span></div>
             </div>
+            <div class="fin-month-row"><button type="button" class="regen-link" onclick="shiftFinMonth(-1)">‹</button><span id="fin-month-lbl"></span><button type="button" class="regen-link" onclick="shiftFinMonth(1)">›</button></div>
+            <div id="fin-chips" class="fin-chips"></div>
+            <div id="fin-cats" class="fin-cats"></div>
 
             <div class="quick-chips-row">
               <button type="button" class="branch-pill spring-btn" onclick="quickAddExpense('Кофе', 'Кофе', 250)">+ Кофе 250₽</button>
@@ -820,18 +862,10 @@
               <button type="button" class="branch-pill spring-btn" onclick="quickAddExpense('Вкусняшка', 'Кофе', 200)">+ Вкусн. 200₽</button>
             </div>
 
-            <div class="form-row">
-              <input type="text" id="exp-name" class="text-input" placeholder="На что потратила..." style="flex:2;" />
-              <select id="exp-cat" class="select-input" style="flex:1.15;">
-                <option value="Еда">Еда</option>
-                <option value="Кофе">Кофе</option>
-                <option value="Уход">Уход</option>
-                <option value="Такси">Такси</option>
-                <option value="Игры">Игры</option>
-                <option value="Другое">Другое</option>
-              </select>
-              <input type="number" id="exp-rub" class="text-input" placeholder="₽" style="flex:1;" />
-              <button type="button" class="soft-btn sand spring-btn" onclick="addExpenseItem()">+</button>
+            <div class="fin-add">
+              <div class="fin-amount-row"><input type="number" id="exp-rub" class="text-input fin-amount" placeholder="Сумма, ₽" inputmode="numeric" /><input type="date" id="exp-date" class="text-input fin-date" /></div>
+              <div class="fin-cat-pills"><button type="button" class="fin-cat-pill on" data-cat="Еда" onclick="pickFinCat('Еда')">🍜 Еда</button><button type="button" class="fin-cat-pill" data-cat="Кофе" onclick="pickFinCat('Кофе')">☕ Кофе</button><button type="button" class="fin-cat-pill" data-cat="Уход" onclick="pickFinCat('Уход')">💄 Уход</button><button type="button" class="fin-cat-pill" data-cat="Такси" onclick="pickFinCat('Такси')">🚕 Такси</button><button type="button" class="fin-cat-pill" data-cat="Игры" onclick="pickFinCat('Игры')">🎮 Игры</button><button type="button" class="fin-cat-pill" data-cat="Одежда" onclick="pickFinCat('Одежда')">👗 Одежда</button><button type="button" class="fin-cat-pill" data-cat="Дом" onclick="pickFinCat('Дом')">🏠 Дом</button><button type="button" class="fin-cat-pill" data-cat="Другое" onclick="pickFinCat('Другое')">✨ Другое</button></div>
+              <div class="form-row" style="margin-bottom:0;"><input type="text" id="exp-name" class="text-input" placeholder="На что (необязательно)" style="flex:1;" /><button type="button" class="soft-btn sand spring-btn" onclick="addExpenseItem()">Добавить</button></div>
             </div>
             <div id="expense-list"></div>
           </div>
@@ -961,7 +995,24 @@
           <input type="number" id="fin-modal-daily" class="text-input" />
         </div>
         <button type="button" class="soft-btn sand spring-btn" style="width:100%;" onclick="saveFinanceModal()">Сохранить параметры</button>
-        <button type="button" class="soft-btn spring-btn" style="width:100%;" onclick="clearAllExpensesConfirm()">Очистить список трат</button>
+        <button type="button" class="soft-btn spring-btn" style="width:100%;" onclick="clearMonthExpensesConfirm()">Очистить траты этого месяца</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ПРАВКА ТРАТЫ -->
+  <div id="modal-expense" class="modal-backdrop" onclick="if(event.target===this) closeModal('modal-expense')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span>Трата</span>
+        <button type="button" class="icon-btn" style="width:28px; height:28px;" onclick="closeModal('modal-expense')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div><label class="field-label">На что</label><input type="text" id="exp-edit-name" class="text-input" /></div>
+        <div><label class="field-label">Категория</label><select id="exp-edit-cat" class="select-input"></select></div>
+        <div class="form-row" style="margin-bottom:0;"><div style="flex:1;"><label class="field-label">Сумма, ₽</label><input type="number" id="exp-edit-rub" class="text-input" inputmode="numeric" /></div><div style="flex:1;"><label class="field-label">Дата</label><input type="date" id="exp-edit-date" class="text-input" /></div></div>
+        <button type="button" class="soft-btn sand spring-btn" style="width:100%;" onclick="saveExpenseEdit()">Сохранить</button>
+        <button type="button" class="soft-btn spring-btn" style="width:100%; color:var(--err-bg);" onclick="deleteExpenseEdit()">Удалить трату</button>
       </div>
     </div>
   </div>
@@ -1155,6 +1206,7 @@
             <span>Поведение и уведомления</span>
           </div>
           <label class="toggle-row"><span>Сам пишет на рандомные темы и напоминает о делах</span><input type="checkbox" id="cfg-auto-initiative" /></label>
+          <label class="toggle-row"><span>Анимации и эффекты</span><input type="checkbox" id="cfg-effects" /></label>
           <label class="toggle-row"><span>Чтение ссылок и поиск отзывов в вебе</span><input type="checkbox" id="cfg-web-links" /></label>
           <label class="toggle-row"><span>Утренний отчёт в 07:00 с советами по одежде</span><input type="checkbox" id="cfg-morning-7am" /></label>
           <label class="toggle-row"><span>Пуш-уведомления Android</span><input type="checkbox" id="cfg-push-enabled" onchange="requestNativePushPermission(this)" /></label>
@@ -1756,6 +1808,7 @@ alter table public.naoya_state disable row level security;</div>
           if (!Array.isArray(state.char.archive)) state.char.archive = [];
           if (!Array.isArray(state.profileLinks) || !state.profileLinks.length) state.profileLinks = JSON.parse(JSON.stringify(DEFAULT_PROFILE_LINKS));
           migratePersona();
+          migrateFinance();
         }
       } catch (_) {}
       ensureTodayDailyStats();
@@ -1834,9 +1887,8 @@ alter table public.naoya_state disable row level security;</div>
       document.getElementById('bar-sync-lbl').textContent = state.char.sync + '%';
       document.getElementById('bar-sync-fill').style.width = state.char.sync + '%';
 
-      const totalKcal = state.foods.reduce((acc, f) => acc + (Number(f.kcal) || 0), 0);
-      const totalRub = state.expenses.reduce((acc, x) => acc + (Number(x.rub) || 0), 0);
-      const remaining = (Number(state.finance.monthlyBudget) || 0) - totalRub;
+      const totalKcal = getTodayKcal();
+      const remaining = getFinanceSummary().remaining;
 
       document.getElementById('stat-satiety').textContent = state.char.satiety + '%';
       document.getElementById('stat-vibe').textContent = state.char.vibe + '%';
@@ -2244,12 +2296,22 @@ alter table public.naoya_state disable row level security;</div>
           chCal = true;
           showToast(`📅 Записано: ${fmtRuDay(d1)}${d2 !== d1 ? ' – ' + fmtRuDay(d2) : ''}`);
         } else if (act.type === 'add_food' && act.name) {
-          state.foods.unshift({ name: String(act.name), kcal: Number(act.kcal) || 0 });
+          state.foods.unshift({ id: newId('fd'), name: String(act.name), kcal: Number(act.kcal) || 0, date: normalizeYmd(act.date) || formatYMD(new Date()), ts: Date.now() });
           state.char.satiety = Math.min(100, (state.char.satiety || 0) + 15);
           chTr = true;
         } else if (act.type === 'add_expense' && act.name) {
-          state.expenses.unshift({ name: String(act.name), category: String(act.category || 'Другое'), rub: Number(act.rub) || 0 });
-          chTr = true;
+          const rub = Math.round(Number(act.rub ?? act.amount) || 0);
+          if (rub > 0) {
+            state.expenses.unshift({ id: newId('ex'), name: String(act.name), category: String(act.category || 'Другое'), rub, date: normalizeYmd(act.date) || formatYMD(new Date()), ts: Date.now() });
+            chTr = true;
+            showToast(`💸 ${act.name}: −${fmtRub(rub)} (остаток ${fmtRub(getFinanceSummary().remaining)})`);
+          }
+        } else if (act.type === 'remove_expense' && act.name) {
+          const q = String(act.name).toLowerCase(), idx = state.expenses.findIndex(x => String(x.name).toLowerCase().includes(q));
+          if (idx >= 0) { const gone = state.expenses.splice(idx, 1)[0]; chTr = true; showToast(`🗑 Удалена трата: ${gone.name} (${fmtRub(gone.rub)})`); }
+        } else if (act.type === 'set_daily_limit') {
+          state.finance.customDailyLimit = Math.max(0, Math.round(Number(act.rub ?? act.limit ?? act.amount) || 0));
+          chTr = true; showToast(`Дневной лимит: ${state.finance.customDailyLimit ? fmtRub(state.finance.customDailyLimit) : 'авто'}`);
         } else if (act.type === 'send_sticker' && act.tag) {
           const found = pickStickerByTag(act.tag);
           if (found) {
@@ -2272,7 +2334,7 @@ alter table public.naoya_state disable row level security;</div>
       isAiBusy = true;
 
       const typing = document.getElementById('typing-indicator');
-      typing.textContent = `${state.char.name} печатает...`;
+      typing.textContent = `${state.char.name} печатает`;
       typing.classList.add('visible');
 
       const branch = getActiveBranch();
@@ -2288,18 +2350,17 @@ alter table public.naoya_state disable row level security;</div>
       const plansList = state.calendar.slice(0, 15).map(c => `${c.date}: ${c.note}`).join('; ') || 'нет записанных планов';
       const archiveSummary = (state.char.archive || []).length ? state.char.archive.slice(-40).map(a => `[${a.date}] (${a.category}): ${a.text}`).join('; ') : 'пока пусто';
 
-      const totalKcal = state.foods.reduce((a, b) => a + (Number(b.kcal) || 0), 0);
-      const totalRub = state.expenses.reduce((a, b) => a + (Number(b.rub) || 0), 0);
-      const budget = Number(state.finance.monthlyBudget) || 0;
-      const leftRub = budget - totalRub;
+      const totalKcal = getTodayKcal();
+      const _fs = getFinanceSummary();
+      const totalRub = _fs.spentMonth, budget = _fs.budget, leftRub = _fs.remaining;
 
       const sysPrompt = `${state.char.persona}
 
 КОНТЕКСТ ВРЕМЕНИ И ДНЯ:
 - Сегодня: ${todayStr} (${now.toLocaleDateString('ru-RU', { weekday: 'long' })}), завтра: ${tomorrowStr}, время: ${tod.timeStr} (${tod.note}).
 - Погода в Саратове и совет по одежде: ${state.weatherCache.desc || 'Саратов'}.
-- Питание и шаги: [${state.foods.map(f => f.name).join(', ') || 'нет'}], ${totalKcal} ккал, ${state.dailyStats.steps || 0} шагов.
-- Финансы: общий бюджет месяца ${budget} ₽, потрачено ${totalRub} ₽, остаток ${leftRub} ₽.
+- Питание и шаги: [${getTodayFoods().map(f => f.name).join(', ') || 'нет'}], ${totalKcal} ккал, ${state.dailyStats.steps || 0} шагов.
+- Финансы: бюджет месяца ${budget} ₽, потрачено в этом месяце ${totalRub} ₽, остаток ${leftRub} ₽; сегодня потрачено ${_fs.spentToday} ₽ при лимите ${_fs.dailyLimit} ₽ (можно ещё ${_fs.leftToday} ₽).
 - Планы в календаре: [${plansList}]. Прогноз цикла: [${forecast.summaryText}].
 - Профили хозяйки: ${linksList}.
 - Память о хозяйке: ${archiveSummary}.
@@ -2319,7 +2380,9 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
 ДОСТУПНЫЕ КОМАНДЫ В "actions" (только внутри JSON, на верхнем уровне; в тексте сообщений никаких команд и JSON; кавычки только прямые "):
 - Изменить общий бюджет: {"type": "set_budget", "budget": 50000}
-- Добавить трату: {"type": "add_expense", "name": "...", "category": "Еда / Кофе / Уход / Такси / Игры / Другое", "rub": 500}
+- Добавить трату: {"type": "add_expense", "name": "...", "category": "Еда / Кофе / Уход / Такси / Игры / Одежда / Дом / Другое", "rub": 500, "date": "YYYY-MM-DD (необязательно, по умолчанию сегодня)"}
+- Удалить трату (последнюю с таким названием): {"type": "remove_expense", "name": "..."}
+- Дневной лимит трат (0 = считать автоматически): {"type": "set_daily_limit", "rub": 1500}
 - Записать план в календарь: {"type": "add_calendar", "date": "YYYY-MM-DD", "end": "YYYY-MM-DD", "note": "..."}
 - Записать факт о ней в память: {"type": "archive_fact", "category": "Факт / Вкусы / Фильмы / Игры / Обещание", "text": "..."}
 - Собрать и отдать файл: {"type": "create_file", "filename": "name", "ext": "txt | md | csv | doc | html | json", "content": "полный текст файла"}
@@ -2660,53 +2723,183 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       showToast('Параметры бюджета обновлены');
     }
 
-    function editMonthlyBudget() {
-      const v = prompt('Укажи общий бюджет на месяц (₽):', String(state.finance.monthlyBudget || 30000));
-      if (v === null) return;
-      state.finance.monthlyBudget = Math.max(0, Number(v) || 0);
-      bumpRevisionAndSave();
-      renderTrackers();
-      syncCloud(false);
-      showToast(`Бюджет: ${state.finance.monthlyBudget} ₽`);
+    // ====================== БЮДЖЕТ v2 • ЕДА ПО ДНЯМ • ЭФФЕКТЫ ======================
+    const EXPENSE_CATS = [['Еда', '🍜'], ['Кофе', '☕'], ['Уход', '💄'], ['Такси', '🚕'], ['Игры', '🎮'], ['Одежда', '👗'], ['Дом', '🏠'], ['Другое', '✨']];
+    let finViewMonth = '', finPickedCat = 'Еда', editingExpenseId = null;
+
+    function newId(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    function catIcon(c) { const f = EXPENSE_CATS.find(x => x[0] === c); return f ? f[1] : '✨'; }
+    function fmtRub(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽'; }
+    function monthKeyOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+    function applyEffectsSetting() { document.body.classList.toggle('no-fx', state.config.effects === false); }
+
+    // Старые записи без даты/id получают их. Еда без даты в «сегодня» не попадает.
+    function migrateFinance() {
+      const today = formatYMD(new Date());
+      state.expenses = (state.expenses || []).map((x, i) => ({ ...x, id: x.id || newId('ex') + i, date: normalizeYmd(x.date) || today, ts: x.ts || Date.now(), category: x.category || 'Другое', rub: Number(x.rub) || 0 }));
+      state.foods = (state.foods || []).map((f, i) => ({ ...f, id: f.id || newId('fd') + i, date: f.date ? (normalizeYmd(f.date) || '') : '' }));
     }
 
-    function editCustomDailyLimit() {
-      const v = prompt('Дневной лимит (введи 0 для авто-расчёта):', String(state.finance.customDailyLimit || 0));
-      if (v === null) return;
-      state.finance.customDailyLimit = Math.max(0, Number(v) || 0);
-      bumpRevisionAndSave();
-      renderTrackers();
-      syncCloud(false);
+    function getTodayFoods() { const t = formatYMD(new Date()); return (state.foods || []).filter(f => f.date === t); }
+    function getTodayKcal() { return getTodayFoods().reduce((a, f) => a + (Number(f.kcal) || 0), 0); }
+
+    function getFinanceSummary(monthKey) {
+      const now = new Date(), today = formatYMD(now), curKey = monthKeyOf(now), key = monthKey || curKey;
+      const budget = Number(state.finance.monthlyBudget) || 0;
+      const inMonth = (state.expenses || []).filter(x => String(x.date || '').startsWith(key));
+      const spentMonth = inMonth.reduce((a, x) => a + (Number(x.rub) || 0), 0);
+      const spentToday = (state.expenses || []).filter(x => x.date === today).reduce((a, x) => a + (Number(x.rub) || 0), 0);
+      const remaining = budget - spentMonth;
+      const [y, m] = key.split('-').map(Number), isCur = key === curKey;
+      const daysLeft = isCur ? Math.max(1, new Date(y, m, 0).getDate() - now.getDate() + 1) : 1;
+      const custom = Number(state.finance.customDailyLimit) || 0;
+      const dailyLimit = custom > 0 ? custom : Math.max(0, Math.round((remaining + (isCur ? spentToday : 0)) / daysLeft));
+      const cats = {}; inMonth.forEach(x => { cats[x.category] = (cats[x.category] || 0) + (Number(x.rub) || 0); });
+      return { key, isCur, budget, spentMonth, spentToday, remaining, daysLeft, dailyLimit, leftToday: isCur ? dailyLimit - spentToday : null, cats, count: inMonth.length };
     }
 
-    function clearAllExpensesConfirm() {
-      if (!state.expenses.length) return showToast('Список трат уже пуст');
-      if (confirm('Очистить все записанные траты?')) {
-        state.expenses = [];
-        bumpRevisionAndSave();
-        renderTrackers();
-        syncCloud(false);
+    function animateNumber(el, to, fmt) {
+      if (!el) return;
+      fmt = fmt || (v => String(Math.round(v)));
+      const from = Number(el.dataset.v); el.dataset.v = String(to);
+      if (document.body.classList.contains('no-fx') || isNaN(from) || from === to) { el.textContent = fmt(to); return; }
+      const t0 = performance.now(), dur = 650;
+      const step = now => {
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = fmt(from + (to - from) * e);
+        if (k < 1) requestAnimationFrame(step); else el.textContent = fmt(to);
+      };
+      requestAnimationFrame(step);
+    }
+
+    function shiftFinMonth(d) {
+      const [y, m] = (finViewMonth || monthKeyOf(new Date())).split('-').map(Number);
+      const nk = monthKeyOf(new Date(y, m - 1 + d, 1));
+      if (nk > monthKeyOf(new Date())) return;
+      finViewMonth = nk; renderTrackers();
+    }
+
+    function pickFinCat(c) {
+      finPickedCat = c;
+      document.querySelectorAll('.fin-cat-pill').forEach(b => b.classList.toggle('on', b.dataset.cat === c));
+    }
+
+    function renderFinancePane() {
+      const fs = getFinanceSummary(finViewMonth || undefined);
+      const C = 2 * Math.PI * 52, pct = fs.budget > 0 ? Math.min(1, Math.max(0, fs.spentMonth / fs.budget)) : 0;
+      const ring = document.getElementById('fin-ring-fg');
+      if (ring) { ring.style.strokeDashoffset = String(C * (1 - pct)); ring.style.stroke = fs.remaining < 0 ? 'var(--err-bg)' : (pct > 0.85 ? '#D9A441' : 'var(--bg-sand)'); }
+      document.getElementById('fin-ring-lbl').textContent = fs.remaining < 0 ? 'перерасход' : 'осталось';
+      animateNumber(document.getElementById('fin-remaining'), Math.abs(fs.remaining), fmtRub);
+      document.getElementById('fin-ring-sub').textContent = `из ${fmtRub(fs.budget)} • потрачено ${fmtRub(fs.spentMonth)}`;
+      const [y, m] = fs.key.split('-').map(Number);
+      document.getElementById('fin-month-lbl').textContent = new Date(y, m - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      const chips = [];
+      if (fs.isCur) {
+        const over = fs.leftToday < 0;
+        chips.push(`<div class="fin-chip ${over ? 'bad' : 'good'}"><b>${over ? 'Перебор сегодня' : 'Можно ещё сегодня'}</b><span>${fmtRub(Math.abs(fs.leftToday))}</span></div>`);
+        chips.push(`<div class="fin-chip"><b>Потрачено сегодня</b><span>${fmtRub(fs.spentToday)}</span></div>`);
+        chips.push(`<div class="fin-chip"><b>Лимит на день</b><span>${fmtRub(fs.dailyLimit)}</span></div>`);
+        chips.push(`<div class="fin-chip"><b>До конца месяца</b><span>${fs.daysLeft} дн.</span></div>`);
+      } else {
+        chips.push(`<div class="fin-chip"><b>Трат за месяц</b><span>${fs.count}</span></div>`);
+        chips.push(`<div class="fin-chip"><b>Потрачено</b><span>${fmtRub(fs.spentMonth)}</span></div>`);
       }
+      document.getElementById('fin-chips').innerHTML = chips.join('');
+      const catEntries = Object.entries(fs.cats).sort((a, b) => b[1] - a[1]), maxC = catEntries.length ? catEntries[0][1] : 1;
+      document.getElementById('fin-cats').innerHTML = catEntries.length ? catEntries.map(([c, v]) =>
+        `<div class="fin-cat-row"><span class="fin-cat-name">${catIcon(c)} ${escapeHtml(c)}</span><span class="fin-cat-bar"><i style="width:${Math.max(4, Math.round(v / maxC * 100))}%"></i></span><span class="fin-cat-sum">${fmtRub(v)}</span></div>`).join('') : '';
+      const list = state.expenses.filter(x => String(x.date).startsWith(fs.key)).sort((a, b) => (b.date.localeCompare(a.date)) || ((b.ts || 0) - (a.ts || 0)));
+      const groups = {}; list.forEach(x => { (groups[x.date] = groups[x.date] || []).push(x); });
+      document.getElementById('expense-list').innerHTML = list.length ? Object.keys(groups).map(d => {
+        const sum = groups[d].reduce((a, x) => a + x.rub, 0);
+        return `<div class="fin-day"><span>${escapeHtml(fmtRuDay(d))}</span><span>${fmtRub(sum)}</span></div>` + groups[d].map(x =>
+          `<div class="list-item fin-exp" onclick="openExpenseEdit('${x.id}')"><span class="fin-exp-ic">${catIcon(x.category)}</span><span class="fin-exp-name">${escapeHtml(x.name)}<small>${escapeHtml(x.category)}</small></span><strong>${fmtRub(x.rub)}</strong></div>`).join('');
+      }).join('') : '<div style="font-size:12px; color:var(--text-muted);">В этом месяце трат нет</div>';
+    }
+
+    function renderTrackers() {
+      renderFinancePane();
+      const gSaved = Number(state.finance.goalSaved) || 0, gTarget = Math.max(1, Number(state.finance.goalTarget) || 15000), gPct = Math.min(100, Math.round((gSaved / gTarget) * 100));
+      document.getElementById('goal-title-lbl').textContent = state.finance.goalTitle;
+      document.getElementById('goal-progress-txt').textContent = `${gSaved} / ${gTarget} ₽`;
+      document.getElementById('goal-pct-txt').textContent = gPct + '%';
+      document.getElementById('goal-progress-fill').style.width = gPct + '%';
+      const foods = getTodayFoods();
+      document.getElementById('food-list').innerHTML = foods.length ? foods.map(f => `
+          <div class="list-item">
+            <span>${escapeHtml(f.name)} — <strong>${f.kcal} ккал</strong></span>
+            <button type="button" class="regen-link" style="color:var(--err-bg);" onclick="removeFoodById('${f.id}')">✕</button>
+          </div>`).join('') : '<div style="font-size:12px; color:var(--text-muted);">Еда за сегодня не записана</div>';
+      const de = document.getElementById('exp-date'); if (de && !de.value) de.value = formatYMD(new Date());
+    }
+
+    function removeFoodById(id) { state.foods = state.foods.filter(f => f.id !== id); bumpRevisionAndSave(); renderTrackers(); syncCloud(false); }
+
+    function addFoodItem() {
+      const n = document.getElementById('food-name').value.trim(), k = Number(document.getElementById('food-kcal').value) || 0;
+      if (!n) return;
+      state.foods.unshift({ id: newId('fd'), name: n, kcal: k, date: formatYMD(new Date()), ts: Date.now() });
+      state.char.satiety = Math.min(100, (state.char.satiety || 0) + 15);
+      document.getElementById('food-name').value = ''; document.getElementById('food-kcal').value = '';
+      bumpRevisionAndSave(); renderTrackers(); syncCloud(false);
+    }
+
+    function addExpenseItem() {
+      const r = Math.round(Number(document.getElementById('exp-rub').value));
+      let n = document.getElementById('exp-name').value.trim();
+      if (!r || r <= 0) return showToast('Укажи сумму');
+      if (!n) n = finPickedCat;
+      const date = normalizeYmd(document.getElementById('exp-date').value) || formatYMD(new Date());
+      state.expenses.unshift({ id: newId('ex'), name: n, category: finPickedCat, rub: r, date, ts: Date.now() });
+      document.getElementById('exp-rub').value = ''; document.getElementById('exp-name').value = ''; document.getElementById('exp-date').value = formatYMD(new Date());
+      finViewMonth = date.slice(0, 7);
+      bumpRevisionAndSave(); renderTrackers(); syncCloud(false);
+      showToast(`💸 ${n}: −${fmtRub(r)}`);
     }
 
     function quickAddExpense(name, category, rub) {
-      state.expenses.unshift({ name, category, rub });
-      bumpRevisionAndSave();
-      renderTrackers();
-      syncCloud(false);
-      showToast(`+${name} (${rub} ₽)`);
+      state.expenses.unshift({ id: newId('ex'), name, category, rub, date: formatYMD(new Date()), ts: Date.now() });
+      finViewMonth = '';
+      bumpRevisionAndSave(); renderTrackers(); syncCloud(false);
+      showToast(`💸 ${name}: −${fmtRub(rub)}`);
     }
 
-    function editExpenseItem(i) {
-      const item = state.expenses[i];
-      if (!item) return;
-      const newRub = prompt(`Сумма для «${item.name}» (₽):`, String(item.rub));
-      if (newRub === null) return;
-      item.rub = Math.max(0, Number(newRub) || 0);
-      bumpRevisionAndSave();
-      renderTrackers();
-      syncCloud(false);
+    function openExpenseEdit(id) {
+      const x = state.expenses.find(e => e.id === id); if (!x) return;
+      editingExpenseId = id;
+      document.getElementById('exp-edit-name').value = x.name;
+      document.getElementById('exp-edit-cat').innerHTML = EXPENSE_CATS.map(c => `<option value="${c[0]}" ${c[0] === x.category ? 'selected' : ''}>${c[1]} ${c[0]}</option>`).join('');
+      document.getElementById('exp-edit-rub').value = x.rub;
+      document.getElementById('exp-edit-date').value = x.date;
+      document.getElementById('modal-expense').classList.add('open');
     }
+    function saveExpenseEdit() {
+      const x = state.expenses.find(e => e.id === editingExpenseId); if (!x) return closeModal('modal-expense');
+      const r = Math.round(Number(document.getElementById('exp-edit-rub').value));
+      if (!r || r <= 0) return showToast('Укажи сумму');
+      x.name = document.getElementById('exp-edit-name').value.trim() || x.category;
+      x.category = document.getElementById('exp-edit-cat').value;
+      x.rub = r; x.date = normalizeYmd(document.getElementById('exp-edit-date').value) || x.date;
+      bumpRevisionAndSave(); renderTrackers(); closeModal('modal-expense'); syncCloud(false);
+    }
+    function deleteExpenseEdit() {
+      state.expenses = state.expenses.filter(e => e.id !== editingExpenseId);
+      bumpRevisionAndSave(); renderTrackers(); closeModal('modal-expense'); syncCloud(false); showToast('Трата удалена');
+    }
+
+    function editMonthlyBudget() { openFinanceManageModal(); }
+    function editCustomDailyLimit() { openFinanceManageModal(); }
+    function clearMonthExpensesConfirm() {
+      const key = finViewMonth || monthKeyOf(new Date());
+      const n = state.expenses.filter(x => String(x.date).startsWith(key)).length;
+      if (!n) return showToast('За этот месяц трат нет');
+      if (!confirm(`Удалить ${n} трат за этот месяц?`)) return;
+      state.expenses = state.expenses.filter(x => !String(x.date).startsWith(key));
+      bumpRevisionAndSave(); renderTrackers(); closeModal('modal-finance'); syncCloud(false);
+    }
+
+    function clearAllExpensesConfirm() { clearMonthExpensesConfirm(); }
 
     function editSavingsGoal() {
       const t = prompt('Название цели копилки:', state.finance.goalTitle);
@@ -2741,74 +2934,6 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       bumpRevisionAndSave();
       syncCloud(false);
       showToast(`Шаги: ${state.dailyStats.steps}`);
-    }
-
-    function renderTrackers() {
-      const budget = Number(state.finance.monthlyBudget) || 0;
-      const totalRub = state.expenses.reduce((acc, x) => acc + (Number(x.rub) || 0), 0);
-      const remaining = budget - totalRub;
-      const now = new Date();
-      const daysLeft = Math.max(1, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1);
-      const dailyLimit = (Number(state.finance.customDailyLimit) || 0) > 0
-        ? Number(state.finance.customDailyLimit)
-        : Math.max(0, Math.round(remaining / daysLeft));
-
-      document.getElementById('fin-total-budget').textContent = budget + ' ₽';
-      document.getElementById('fin-remaining').textContent = remaining + ' ₽';
-      document.getElementById('fin-daily-limit').textContent = dailyLimit + ' ₽';
-      document.getElementById('fin-spent-today').textContent = totalRub + ' ₽';
-
-      const gSaved = Number(state.finance.goalSaved) || 0;
-      const gTarget = Math.max(1, Number(state.finance.goalTarget) || 15000);
-      const gPct = Math.min(100, Math.round((gSaved / gTarget) * 100));
-      document.getElementById('goal-title-lbl').textContent = state.finance.goalTitle;
-      document.getElementById('goal-progress-txt').textContent = `${gSaved} / ${gTarget} ₽`;
-      document.getElementById('goal-pct-txt').textContent = gPct + '%';
-      document.getElementById('goal-progress-fill').style.width = gPct + '%';
-
-      document.getElementById('expense-list').innerHTML = state.expenses.length
-        ? state.expenses.map((x, i) => `
-          <div class="list-item">
-            <span style="flex:1; cursor:pointer;" onclick="editExpenseItem(${i})"><strong>[${escapeHtml(x.category)}]</strong> ${escapeHtml(x.name)} — <strong>${x.rub} ₽</strong></span>
-            <button type="button" class="regen-link" style="color:var(--err-bg);" onclick="state.expenses.splice(${i},1); bumpRevisionAndSave(); renderTrackers();">✕</button>
-          </div>
-        `).join('')
-        : '<div style="font-size:12px; color:var(--text-muted);">Трат пока нет</div>';
-
-      document.getElementById('food-list').innerHTML = state.foods.length
-        ? state.foods.map((f, i) => `
-          <div class="list-item">
-            <span>${escapeHtml(f.name)} — <strong>${f.kcal} ккал</strong></span>
-            <button type="button" class="regen-link" style="color:var(--err-bg);" onclick="state.foods.splice(${i},1); bumpRevisionAndSave(); renderTrackers();">✕</button>
-          </div>
-        `).join('')
-        : '<div style="font-size:12px; color:var(--text-muted);">Еда за сегодня не записана</div>';
-    }
-
-    function addFoodItem() {
-      const n = document.getElementById('food-name').value.trim();
-      const k = Number(document.getElementById('food-kcal').value) || 0;
-      if (!n) return;
-      state.foods.unshift({ name: n, kcal: k });
-      state.char.satiety = Math.min(100, (state.char.satiety || 0) + 15);
-      document.getElementById('food-name').value = '';
-      document.getElementById('food-kcal').value = '';
-      bumpRevisionAndSave();
-      renderTrackers();
-      syncCloud(false);
-    }
-
-    function addExpenseItem() {
-      const n = document.getElementById('exp-name').value.trim();
-      const c = document.getElementById('exp-cat').value;
-      const r = Number(document.getElementById('exp-rub').value);
-      if (!n || !r) return showToast('Укажи название и сумму');
-      state.expenses.unshift({ name: n, category: c, rub: r });
-      document.getElementById('exp-name').value = '';
-      document.getElementById('exp-rub').value = '';
-      bumpRevisionAndSave();
-      renderTrackers();
-      syncCloud(false);
     }
 
     function extractUrlsFromText(text) {
@@ -2952,7 +3077,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
     async function generateImageViaOpenRouter(promptText) {
       const key = (state.config.orKey || '').trim(); if (!key) return showToast('Вставь OpenRouter API Key'); if (isAiBusy) return; isAiBusy = true;
-      const typing = document.getElementById('typing-indicator'); typing.textContent = `${state.char.name} рисует...`; typing.classList.add('visible');
+      const typing = document.getElementById('typing-indicator'); typing.textContent = `${state.char.name} рисует`; typing.classList.add('visible');
       const model = (state.config.imgModel && !/image-preview$/.test(state.config.imgModel)) ? state.config.imgModel : 'google/gemini-2.5-flash-image';
       const headers = { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' };
       let imgUrl = null, failText = '';
@@ -3012,7 +3137,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
     async function sendMorningBriefingNow() {
       await updateSaratovWeather(true); switchTab('chat');
-      const totalRub = state.expenses.reduce((a, b) => a + (Number(b.rub) || 0), 0), leftRub = (Number(state.finance.monthlyBudget) || 0) - totalRub;
+      const totalRub = getFinanceSummary().spentMonth, leftRub = getFinanceSummary().remaining;
       const todayYmd = formatYMD(new Date()), eventsToday = state.calendar.filter(c => c.date === todayYmd).map(c => c.note).join('; ') || 'нет дел';
       await fetchAiReply(`Утренняя сводка дня (07:00): Погода в Саратове + совет по одежде: ${state.weatherCache.desc}; Дела сегодня: ${eventsToday}; Остаток бюджета: ${leftRub} ₽. Разбей на 2–3 коротких сообщения.`);
     }
@@ -3024,8 +3149,8 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       document.getElementById('dos-emotion').textContent = `Настроение: ${state.char.emotion}`;
       document.getElementById('dos-stats-line').textContent = `Сытость ${state.char.satiety}% • Вайб ${state.char.vibe}% • Синхр. ${state.char.sync}%`;
       document.getElementById('dos-weather-line').textContent = state.weatherCache.desc || 'Саратов';
-      const totalKcal = state.foods.reduce((a, b) => a + (Number(b.kcal) || 0), 0), totalRub = state.expenses.reduce((a, b) => a + (Number(b.rub) || 0), 0);
-      document.getElementById('dos-daily-summary').innerHTML = `• Еда: ${state.foods.map(f => f.name).join(', ') || 'нет записей'} (${totalKcal} ккал)<br>• Шаги: ${state.dailyStats.steps || 0}<br>• Траты: ${totalRub} ₽ (остаток ${(Number(state.finance.monthlyBudget) || 0) - totalRub} ₽)`;
+      const totalKcal = getTodayKcal(), totalRub = getFinanceSummary().spentMonth;
+      document.getElementById('dos-daily-summary').innerHTML = `• Еда: ${getTodayFoods().map(f => f.name).join(', ') || 'нет записей'} (${totalKcal} ккал)<br>• Шаги: ${state.dailyStats.steps || 0}<br>• Траты: ${totalRub} ₽ (остаток ${getFinanceSummary().remaining} ₽)`;
       const arch = (state.char.archive || []).slice(-4).reverse();
       document.getElementById('dos-memory-preview').innerHTML = arch.length ? arch.map(a => `• [${escapeHtml(a.category)}] ${escapeHtml(a.text)}`).join('<br>') : 'Пока нет записей';
       document.getElementById('modal-dossier').classList.add('open');
@@ -3075,11 +3200,11 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
     let wrappedSlideIdx = 0, wrappedSlidesData = [];
     function openWrappedPresentation() {
-      const totalKcal = state.foods.reduce((a, b) => a + (Number(b.kcal) || 0), 0), totalRub = state.expenses.reduce((a, b) => a + (Number(b.rub) || 0), 0);
+      const totalKcal = getTodayKcal(), totalRub = getFinanceSummary().spentMonth;
       wrappedSlidesData = [
         { kicker: 'NAOYA WRAPPED', title: `Синхронизация: ${state.char.sync}%`, body: `Записей в памяти о тебе: ${(state.char.archive || []).length}. Планов в календаре: ${state.calendar.length}.` },
         { kicker: 'СЕЗОН И БОСС', title: state.season.title, body: `Босс «${state.season.bossName}» — HP ${state.season.bossHp}%.` },
-        { kicker: 'ЦИФРЫ', title: `${state.dailyStats.steps || 0} шаг. • ${totalRub} ₽`, body: `Калории: ${totalKcal} ккал. Остаток бюджета: ${(Number(state.finance.monthlyBudget) || 0) - totalRub} ₽.` },
+        { kicker: 'ЦИФРЫ', title: `${state.dailyStats.steps || 0} шаг. • ${totalRub} ₽`, body: `Калории: ${totalKcal} ккал. Остаток бюджета: ${getFinanceSummary().remaining} ₽.` },
         { kicker: 'НАСТРОЙ', title: `${state.char.name}: ${state.char.emotion}`, body: 'Без лишних заморочек и рамок — идём дальше.' }
       ];
       wrappedSlideIdx = 0; renderWrappedSlide(); document.getElementById('wrapped-overlay').classList.add('open');
@@ -3323,6 +3448,8 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
         await ensureHighPriorityNotificationChannel();
       }
       await importDeliveredNotifications();
+      initPushRegistration();
+      importInbox();
       scheduleBackgroundAndroidPings(true);
     }
 
@@ -3403,6 +3530,95 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       } catch (_) { el.textContent = ''; }
     }
 
+    // ====================== ПУШИ С СЕРВЕРА (Firebase) ======================
+    let _pushReady = false, _digestTs = 0, _inboxBusy = false;
+    function getPushPlugin() { return window.Capacitor?.Plugins?.PushNotifications || null; }
+    function sbHeaders(extra) { return { 'apikey': state.config.sbKey, 'Authorization': 'Bearer ' + state.config.sbKey, 'Content-Type': 'application/json', ...(extra || {}) }; }
+
+    async function initPushRegistration() {
+      const push = getPushPlugin(); if (!push || _pushReady || state.config.pushEnabled === false) return;
+      _pushReady = true;
+      try {
+        push.addListener('registration', t => { if (t && t.value) { state.config.pushToken = t.value; registerPendingToken(); } });
+        push.addListener('registrationError', e => { state.config.pushError = String((e && e.error) || 'ошибка регистрации'); });
+        push.addListener('pushNotificationReceived', () => { importInbox(); });
+        push.addListener('pushNotificationActionPerformed', ev => handlePushTap(ev));
+        if (push.createChannel) { try { await push.createChannel({ id: NOTIF_CHANNEL_ID, name: 'Наоя OS', importance: 5, visibility: 1, vibration: true }); } catch (_) {} }
+        const perm = await push.requestPermissions();
+        if (perm && perm.receive === 'granted') await push.register();
+      } catch (_) {}
+    }
+
+    async function registerPendingToken() {
+      const { sbUrl, sbKey, pushToken, pushTokenSaved, deviceId } = state.config;
+      if (!sbUrl || !sbKey || !pushToken || pushToken === pushTokenSaved) return;
+      try {
+        const r = await fetch(`${sbUrl}/rest/v1/rpc/register_device`, { method: 'POST', headers: sbHeaders(), body: JSON.stringify({ p_token: pushToken, p_device: deviceId || '' }) });
+        if (r.ok) { state.config.pushTokenSaved = pushToken; saveState(); }
+      } catch (_) {}
+    }
+
+    function buildDigest() {
+      const now = Date.now(), br = getActiveBranch(), today = formatYMD(new Date()), tomorrow = formatYMD(new Date(now + 86400000)), fs = getFinanceSummary();
+      const plans = d => (state.calendar || []).filter(c => normalizeYmd(c.date) === d).map(c => String(c.note)).slice(0, 6);
+      return {
+        updatedTs: now, name: state.char.name || 'Наоя', persona: String(state.char.persona || '').slice(0, 7000),
+        model: state.config.model || 'deepseek/deepseek-chat', tzOffsetMin: -new Date().getTimezoneOffset(),
+        proactive: state.config.autoInitiative !== false && state.config.pushEnabled !== false,
+        lastUserTs: state.lastUserInteractionTs || 0,
+        recent: (br.messages || []).filter(m => m.text && !m.fromNotif).slice(-14).map(m => ({ r: m.role === 'user' ? 'u' : 'a', t: String(m.text).slice(0, 280) })),
+        stickers: (state.stickers || []).map(s => s.tag).slice(0, 40),
+        plansToday: plans(today), plansTomorrow: plans(tomorrow),
+        money: { budget: fs.budget, left: fs.remaining, spentToday: fs.spentToday, dailyLimit: fs.dailyLimit },
+        stats: { sync: state.char.sync, vibe: state.char.vibe, satiety: state.char.satiety, emotion: state.char.emotion },
+        steps: (state.dailyStats && state.dailyStats.steps) || 0
+      };
+    }
+
+    // Короткая «сводка» для сервера: он пишет сообщения от имени Наои, опираясь на неё
+    async function pushDigest(force) {
+      const { sbUrl, sbKey } = state.config; if (!sbUrl || !sbKey) return;
+      if (!force && Date.now() - _digestTs < 3 * 60 * 1000) return;
+      _digestTs = Date.now();
+      try {
+        await fetch(`${sbUrl}/rest/v1/naoya_digest`, { method: 'POST', headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify({ id: 'main', data: buildDigest(), updated_at: new Date().toISOString() }) });
+      } catch (_) {}
+    }
+
+    // Забирает сообщения, которые Наоя написал сам через сервер, и кладёт их в чат
+    async function importInbox() {
+      const { sbUrl, sbKey } = state.config; if (!sbUrl || !sbKey || _inboxBusy) return [];
+      _inboxBusy = true; const ids = [];
+      try {
+        const res = await fetch(`${sbUrl}/rest/v1/naoya_inbox?delivered=eq.false&order=created_at.asc&limit=20&select=id,text,sticker,created_at`, { headers: sbHeaders() });
+        if (!res.ok) return [];
+        const rows = await res.json(); if (!Array.isArray(rows) || !rows.length) return [];
+        const branch = getActiveBranch();
+        rows.forEach(row => {
+          const msgId = 'in_' + row.id; ids.push(msgId);
+          if (findMessageById(msgId)) return;
+          const ts = Date.parse(row.created_at) || Date.now();
+          const msg = { id: msgId, role: 'ai', text: String(row.text || ''), ts, fromNotif: true };
+          const at = branch.messages.findIndex(m => (m.ts || 0) > ts);
+          if (at === -1) branch.messages.push(msg); else branch.messages.splice(at, 0, msg);
+          const st = row.sticker ? pickStickerByTag(row.sticker) : null;
+          if (st) branch.messages.push({ id: msgId + '_st', role: 'ai', stickerUrl: st.dataUrl, stickerTag: st.tag, ts: ts + 1 });
+        });
+        bumpRevisionAndSave(); renderMessages();
+        await fetch(`${sbUrl}/rest/v1/rpc/mark_inbox_delivered`, { method: 'POST', headers: sbHeaders(), body: JSON.stringify({ p_ids: rows.map(r => r.id) }) }).catch(() => {});
+      } catch (_) {
+      } finally { _inboxBusy = false; }
+      return ids;
+    }
+
+    async function handlePushTap() {
+      const ids = await importInbox();
+      switchTab('chat'); renderMessages();
+      if (ids.length) setTimeout(() => focusChatMessage(ids[ids.length - 1]), 250);
+    }
+
+    function pushHousekeeping() { registerPendingToken(); pushDigest(false); }
+
     function openSettings() {
       setTimeout(refreshNotifDiag, 300);
       const fx = state.config.fx || {};
@@ -3419,6 +3635,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       document.getElementById('cfg-img-model').value = (state.config.imgModel && !/image-preview$/.test(state.config.imgModel)) ? state.config.imgModel : 'google/gemini-2.5-flash-image';
       document.getElementById('cfg-vision-model').value = state.config.visionModel || 'google/gemini-2.5-flash';
       document.getElementById('cfg-auto-initiative').checked = state.config.autoInitiative !== false;
+      document.getElementById('cfg-effects').checked = state.config.effects !== false;
       document.getElementById('cfg-web-links').checked = state.config.webLinks !== false;
       document.getElementById('cfg-morning-7am').checked = state.config.morning7am !== false;
       document.getElementById('cfg-push-enabled').checked = state.config.pushEnabled !== false;
@@ -3447,6 +3664,8 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       state.config.imgModel = document.getElementById('cfg-img-model').value.trim();
       state.config.visionModel = document.getElementById('cfg-vision-model').value.trim();
       state.config.autoInitiative = document.getElementById('cfg-auto-initiative').checked;
+      state.config.effects = document.getElementById('cfg-effects').checked;
+      applyEffectsSetting();
       state.config.webLinks = document.getElementById('cfg-web-links').checked;
       state.config.morning7am = document.getElementById('cfg-morning-7am').checked;
       state.config.pushEnabled = document.getElementById('cfg-push-enabled').checked;
@@ -3498,6 +3717,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       if (!Array.isArray(state.char.archive)) state.char.archive = [];
       if (!state.branches.some(b => b.id === state.activeBranchId)) state.activeBranchId = state.branches[0].id;
       if (typeof migratePersona === 'function') migratePersona();
+      if (typeof migrateFinance === 'function') migrateFinance();
     }
 
     // Возвращает, сколько локальных записей было добавлено к облачным
@@ -3569,6 +3789,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
           showToast('☁️ Данные подтянуты из облака');
         } else if (manual) showToast('Облако синхронизировано!');
         scheduleBackgroundAndroidPings();
+        pushHousekeeping();
       } catch (err) {
         cloudConnected = false;
         lastCloudError = 'Сбой: ' + String(err && err.message ? err.message : err);
@@ -3601,6 +3822,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       renderTrackers();
       renderMediaBank();
 
+      applyEffectsSetting();
       initNotificationBridge();
 
       await updateSaratovWeather(false);
@@ -3617,7 +3839,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       }, 2 * 60 * 1000);
 
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) { applyRealTimeStatsDecay(true); renderHeaderAndStats(); importDeliveredNotifications(); scheduleBackgroundAndroidPings(); }
+        if (!document.hidden) { applyRealTimeStatsDecay(true); renderHeaderAndStats(); importDeliveredNotifications(); importInbox(); scheduleBackgroundAndroidPings(); }
       });
     };
   </script>

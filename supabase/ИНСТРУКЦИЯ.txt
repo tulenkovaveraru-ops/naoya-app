@@ -1,0 +1,53 @@
+СЕРВЕР: Наоя пишет сам, даже когда приложение закрыто
+=====================================================
+Что должно быть готово: проект Firebase и файл google-services.json в папке android/app (ты это сделала),
+проект Supabase, ключ OpenRouter.
+
+ШАГ 1. Обнови приложение
+  Залей файлы из архива в репозиторий (в том числе package.json), дождись зелёной сборки в Actions,
+  поставь APK и ОТКРОЙ приложение. При открытии оно само отправит на сервер адрес телефона и сводку.
+  В настройках должен быть включён переключатель «Сам пишет на рандомные темы...».
+
+ШАГ 2. Таблицы в Supabase
+  Supabase -> слева «SQL Editor» -> New query -> вставь всё из файла push_setup.sql -> Run.
+  Должно появиться «Success. No rows returned». Скрипт можно запускать повторно.
+
+ШАГ 3. Ключ Firebase (секретный, никому не отправляй, в том числе мне)
+  console.firebase.google.com -> твой проект -> шестерёнка рядом с «Project Overview» -> Project settings ->
+  вкладка Service accounts -> Generate new private key -> скачается файл .json.
+
+ШАГ 4. Функция
+  Supabase -> Edge Functions -> Deploy a new function -> Via Editor. Имя: naoya-pinger.
+  Вставь весь код из supabase/functions/naoya-pinger/index.ts -> Deploy.
+  ВАЖНО: в настройках функции выключи «Verify JWT» (Enforce JWT verification). Защищает функцию твой секрет (шаг 5).
+
+ШАГ 5. Секреты (Edge Functions -> Secrets / Manage secrets). Добавь три:
+  OPENROUTER_API_KEY        твой ключ OpenRouter
+  FIREBASE_SERVICE_ACCOUNT  открой скачанный .json блокнотом, скопируй ВСЁ содержимое и вставь
+  PING_SECRET               придумай длинный пароль (20+ букв и цифр), запомни его
+
+ШАГ 6. Проверка
+  Нужен один запрос с заголовком x-ping-secret и адресом
+    https://ВАШ_PROJECT_REF.supabase.co/functions/v1/naoya-pinger?force=1
+  Код проекта (ВАШ_PROJECT_REF): Project Settings -> General -> Reference ID.
+  На ноутбуке (в Windows PowerShell пиши curl.exe, а не curl):
+    curl.exe -X POST "https://ВАШ_PROJECT_REF.supabase.co/functions/v1/naoya-pinger?force=1" -H "x-ping-secret: ВАШ_ПАРОЛЬ"
+  Или кнопкой тестового запуска функции в панели Supabase, если она у тебя есть.
+  Ответ {"sent":1,...} значит всё работает: на телефон придёт уведомление, по нажатию откроется чат на этом сообщении.
+  Если пришла ошибка, пришли мне её текст (секреты не присылай). Ответ вроде "reason" — не ошибка, а причина, почему он решил промолчать.
+
+ШАГ 7. Расписание
+  Открой cron_setup.sql, замени ВАШ_PROJECT_REF и ВАШ_СЕКРЕТ (тот же пароль, что в PING_SECRET),
+  вставь в SQL Editor -> Run. Если пишет про расширения: Database -> Extensions -> включи pg_cron и pg_net.
+
+КАК ОН РЕШАЕТ, ПИСАТЬ ЛИ (проверка каждые 20 минут)
+  - только с 08:00 до 23:00 по твоему времени;
+  - только если ты не была в приложении последние 45 минут;
+  - не чаще чем раз в 3 часа и не больше 4 сообщений в сутки;
+  - и ещё примерно в трети проверок «не хочется», чтобы выглядело живо.
+  Выключатель: настройки приложения -> «Сам пишет на рандомные темы...» (или выключить уведомления).
+
+КАК ПОЛНОСТЬЮ ОСТАНОВИТЬ:  в SQL Editor выполнить   select cron.unschedule('naoya-pinger');
+
+ГДЕ ЛЕЖАТ КЛЮЧИ: OpenRouter и Firebase хранятся только в секретах Supabase, а не в приложении и не в GitHub.
+СТОИМОСТЬ: пуши Firebase бесплатны; OpenRouter берёт копейки за сообщение (не больше 4 в день).
