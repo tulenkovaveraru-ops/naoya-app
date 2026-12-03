@@ -52,3 +52,9 @@ revoke all on function public.register_device(text, text) from public;
 revoke all on function public.mark_inbox_delivered(uuid[]) from public;
 grant execute on function public.register_device(text, text) to anon;
 grant execute on function public.mark_inbox_delivered(uuid[]) to anon;
+
+-- права доступа (с 30.10.2026 Supabase не выдаёт их новым таблицам сам, без этого будет ошибка 403 / 42501)
+grant select, insert, update, delete on table public.naoya_devices to service_role;
+grant select, insert, update, delete on table public.naoya_digest  to service_role, anon;
+grant select, insert, update, delete on table public.naoya_inbox   to service_role;
+grant select on table public.naoya_inbox to anon;

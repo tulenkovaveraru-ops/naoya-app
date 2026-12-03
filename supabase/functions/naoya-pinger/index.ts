@@ -12,6 +12,14 @@ const env = (k: string) => Deno.env.get(k) || '';
 const SB_URL = env('SUPABASE_URL');
 const SB_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
 const CHANNEL = 'naoya_high_v1';
+
+// ====== НАСТРОЙКИ ХАРАКТЕРА (можно менять цифры) ======
+const MIN_GAP_H = 3;        // не чаще, чем раз в N часов
+const MAX_PER_DAY = 4;      // не больше N сообщений за сутки
+const CHANCE = 0.35;        // шанс написать при каждой проверке (проверка раз в 20 минут)
+const USER_ACTIVE_MIN = 45; // не писать, если она была в приложении меньше N минут назад
+// Тихие часы по умолчанию ВЫКЛЮЧЕНЫ: Наоя пишет и ночью.
+// Чтобы включить, добавь секрет QUIET_HOURS, например 1-7 (не писать с 01:00 до 07:00 по твоему времени).
 const sbH = (extra: Record<string, string> = {}) => ({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', ...extra });
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -47,15 +55,23 @@ async function sendFcm(accessToken: string, projectId: string, token: string, ti
 }
 
 // Решение «писать или нет». Пустая строка = можно писать.
-function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: number, rnd = Math.random()): string {
+function inQuiet(h: number, spec: string): boolean {
+  const m = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(spec || '');
+  if (!m) return false;
+  const a = +m[1], b = +m[2];
+  if (a === b) return false;
+  return a < b ? (h >= a && h < b) : (h >= a || h < b);
+}
+
+function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: number, rnd = Math.random(), quiet = env('QUIET_HOURS')): string {
   if (!digest) return 'нет сводки от приложения';
   if (digest.proactive === false) return 'выключено в приложении';
   const h = new Date(nowMs + (Number(digest.tzOffsetMin) || 0) * 60000).getUTCHours();
-  if (h >= 23 || h < 8) return 'ночь';
-  if (nowMs - (Number(digest.lastUserTs) || 0) < 45 * 60000) return 'она сейчас в приложении';
-  if (nowMs - lastPingMs < 3 * 3600000) return 'недавно уже писал';
-  if (pingsToday >= 4) return 'лимит на сегодня';
-  if (rnd > 0.35) return 'не в этот раз';
+  if (inQuiet(h, quiet)) return 'тихие часы';
+  if (nowMs - (Number(digest.lastUserTs) || 0) < USER_ACTIVE_MIN * 60000) return 'она сейчас в приложении';
+  if (nowMs - lastPingMs < MIN_GAP_H * 3600000) return 'недавно уже писал';
+  if (pingsToday >= MAX_PER_DAY) return 'лимит на сегодня';
+  if (rnd > CHANCE) return 'не в этот раз';
   return '';
 }
 
@@ -91,10 +107,12 @@ async function generate(d: any, nowMs: number) {
 
 async function handler(req: Request): Promise<Response> {
   const secret = env('PING_SECRET');
-  if (!secret || req.headers.get('x-ping-secret') !== secret) return json({ error: 'forbidden' }, 401);
-  const force = new URL(req.url).searchParams.get('force') === '1';
+  const q = new URL(req.url).searchParams;
+  // пароль можно передать заголовком x-ping-secret (так делает расписание) или в ссылке ?key=... (удобно для проверки с телефона)
+  if (!secret || (req.headers.get('x-ping-secret') || q.get('key')) !== secret) return json({ error: 'forbidden' }, 401);
+  const force = q.get('force') === '1';
   try {
-    const get = async (path: string) => { const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbH() }); if (!r.ok) throw new Error(`Supabase ${r.status}`); return r.json(); };
+    const get = async (path: string) => { const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbH() }); if (!r.ok) { let d = ''; try { d = (await r.text()).slice(0, 220); } catch (_) { /* без подробностей */ } throw new Error(`Supabase ${r.status} (${path.split('?')[0]}): ${d}`); } return r.json(); };
     const digest = (await get('naoya_digest?id=eq.main&select=data'))[0]?.data;
     const tokens: string[] = (await get('naoya_devices?select=token')).map((x: any) => x.token);
     if (!tokens.length) return json({ sent: 0, reason: 'нет зарегистрированных телефонов' });

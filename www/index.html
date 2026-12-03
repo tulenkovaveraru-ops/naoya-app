@@ -572,6 +572,11 @@
     .modal-backdrop.open .modal-card { animation: modalIn 0.3s cubic-bezier(0.34,1.56,0.64,1); }
     body.no-fx *, body.no-fx *::before, body.no-fx *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     @media (prefers-reduced-motion: reduce) { body *, body *::before, body *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+    .mem-folder { margin-bottom: 6px; }
+    .mem-folder > summary { cursor: pointer; font-weight: 700; font-size: 13px; padding: 6px 2px; list-style: none; display: flex; align-items: center; gap: 6px; }
+    .mem-folder > summary::-webkit-details-marker { display: none; }
+    .mem-folder > summary span { margin-left: auto; font-size: 11px; opacity: 0.65; background: rgba(226,216,204,0.14); border-radius: 99px; padding: 1px 8px; }
+    .mem-folder[open] > summary { color: var(--bg-sand); }
     .msg-flash .bubble { animation: msgFlash 1.1s ease 2; }
     @keyframes msgFlash { 0%,100% { box-shadow: 0 0 0 0 rgba(181,155,121,0); } 50% { box-shadow: 0 0 0 7px rgba(181,155,121,0.55); } }
   </style>
@@ -767,6 +772,7 @@
             <div style="font-size:11.5px; opacity:0.85; margin-bottom:8px;">
               Все факты, вкусы, фильмы, игры и обещания, которые Наоя сохранил. Любую запись можно изменить или удалить.
             </div>
+            <input type="text" id="mem-search" class="text-input" placeholder="Поиск по памяти..." style="margin-bottom:6px;" oninput="renderTransparentMemoryAndPlans()" />
             <div id="memory-notes-list"></div>
           </div>
 
@@ -1596,6 +1602,133 @@ alter table public.naoya_state disable row level security;</div>
       syncCloud(false);
     }
 
+    // ====================== ПАМЯТЬ v2: хранится ВСЁ, в запрос идёт самое уместное ======================
+    const MEMORY_CATS = ['Игры', 'Аниме и кино', 'Еда', 'Музыка', 'Учёба', 'Дом и быт', 'Планы', 'Люди', 'Самочувствие', 'Деньги', 'Другое'];
+    const MEMORY_ICONS = { 'Игры': '🎮', 'Аниме и кино': '🎬', 'Фильмы': '🎬', 'Еда': '🍜', 'Музыка': '🎵', 'Учёба': '📚', 'Дом и быт': '🏠', 'Планы': '📅', 'Люди': '👥', 'Самочувствие': '🌿', 'Деньги': '💸', 'Обещание': '🤝', 'Вкусы': '⭐', 'Факт': '📝', 'Другое': '✨' };
+    const MEMORY_TRIGGERS = {
+      'Игры': ['игр', 'поигра', 'гейм', 'стим', 'steam', 'майнкрафт', 'minecraft', 'прохожд', 'консол'],
+      'Аниме и кино': ['аниме', 'фильм', 'кино', 'сериал', 'манг', 'мульт', 'посмотр', 'смотре'],
+      'Фильмы': ['аниме', 'фильм', 'кино', 'сериал', 'манг', 'мульт', 'посмотр', 'смотре'],
+      'Еда': ['еда', 'еду', 'еды', 'поесть', 'поем', 'кушать', 'голод', 'приготов', 'рецепт', 'ужин', 'обед', 'завтрак', 'вкусн'],
+      'Музыка': ['музык', 'песн', 'трек', 'плейлист', 'послуша', 'альбом'],
+      'Учёба': ['учеб', 'пара', 'пары', 'универ', 'диплом', 'проект', 'экзамен', 'зачёт', 'зачет', 'blender', 'блендер', 'курсов'],
+      'Дом и быт': ['дом', 'уборк', 'пылесос', 'комнат', 'ремонт', 'быт'],
+      'Планы': ['план', 'завтра', 'на неделе', 'собира', 'надо ', 'нужно ', 'хочу '],
+      'Деньги': ['деньг', 'трат', 'бюджет', 'куп', 'зарплат', 'стипенд', 'накопи']
+    };
+
+    function memStems(text) {
+      return new Set(String(text || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length >= 4).map(w => w.slice(0, 5)));
+    }
+    function memCatIcon(c) { return MEMORY_ICONS[c] || '📝'; }
+    function memAgeLabel(dateStr, nowMs) {
+      const t = Date.parse(dateStr); if (isNaN(t)) return 'давно';
+      const d = Math.floor(((nowMs || Date.now()) - t) / 86400000);
+      if (d < 1) return 'сегодня'; if (d === 1) return 'вчера'; if (d < 7) return `${d} дн. назад`;
+      if (d < 30) return `~${Math.round(d / 7)} нед. назад`; if (d < 365) return `~${Math.round(d / 30)} мес. назад`;
+      return `~${Math.round(d / 365 * 10) / 10} г. назад`;
+    }
+    function normalizeMemoryCat(c, text) {
+      const raw = String(c || '').trim();
+      const hit = MEMORY_CATS.find(x => x.toLowerCase() === raw.toLowerCase());
+      if (hit) return hit;
+      if (MEMORY_ICONS[raw]) return raw;
+      const tl = String(text || '').toLowerCase();
+      const byText = MEMORY_CATS.find(x => (MEMORY_TRIGGERS[x] || []).some(k => tl.includes(k)));
+      return byText || 'Другое';
+    }
+
+    // Выбор самых уместных записей: важность + свежесть + совпадение слов + «папка» темы + желания/планы
+    function selectMemories(query, nowMs, limit) {
+      const arch = state.char.archive || []; if (!arch.length) return [];
+      nowMs = nowMs || Date.now(); limit = limit || 32;
+      const qs = memStems(query), ql = String(query || '').toLowerCase();
+      const trig = Object.keys(MEMORY_TRIGGERS).filter(c => MEMORY_TRIGGERS[c].some(k => ql.includes(k)));
+      const scored = arch.map((a, i) => {
+        const ageDays = Math.max(0, (nowMs - (Date.parse(a.date) || nowMs)) / 86400000);
+        let sc = (Number(a.imp) || 1) + 1.5 * Math.exp(-ageDays / 60);
+        const ms = memStems(a.text); let ov = 0; qs.forEach(s => { if (ms.has(s)) ov++; });
+        sc += Math.min(9, ov * 3);
+        if (trig.includes(a.category)) sc += 3;
+        if (a.kind === 'wish' || a.kind === 'plan') sc += 1.5;
+        return { a, i, sc, pinned: a.kind === 'core' || Number(a.imp) >= 3 };
+      });
+      const pinned = scored.filter(s => s.pinned).sort((x, y) => y.sc - x.sc).slice(0, 12);
+      const rest = scored.filter(s => !s.pinned).sort((x, y) => y.sc - x.sc).slice(0, Math.max(0, limit - pinned.length));
+      return [...pinned, ...rest].sort((x, y) => x.i - y.i).map(s => s.a);
+    }
+
+    function formatMemoriesForPrompt(list) {
+      return list.map(m => `[${memAgeLabel(m.date)}] (${m.category || 'Другое'}${m.kind === 'wish' ? ', хочет попробовать/сделать' : m.kind === 'plan' ? ', планировала' : m.kind === 'core' ? ', важное' : ''}) ${m.text}`).join('; ');
+    }
+
+    // Запись факта: с категорией, типом и важностью; дубли не плодятся
+    function addMemoryFact(act) {
+      const text = String(act.text || '').trim(); if (!text) return null;
+      const category = normalizeMemoryCat(act.category, text);
+      const kind = ['fact', 'wish', 'plan', 'event', 'core'].includes(act.kind) ? act.kind : 'fact';
+      const imp = Math.max(1, Math.min(3, Math.round(Number(act.imp) || 1)));
+      const ns = memStems(text);
+      const dup = (state.char.archive || []).find(a => {
+        if (a.category !== category) return false;
+        const os = memStems(a.text); if (!ns.size || !os.size) return a.text.toLowerCase() === text.toLowerCase();
+        let inter = 0; ns.forEach(s => { if (os.has(s)) inter++; });
+        return inter / (ns.size + os.size - inter) >= 0.75;
+      });
+      if (dup) { dup.date = formatYMD(new Date()); dup.imp = Math.max(Number(dup.imp) || 1, imp); if (kind !== 'fact') dup.kind = kind; return dup; }
+      const rec = { id: 'mem_' + Date.now() + Math.random().toString(36).slice(2, 5), date: formatYMD(new Date()), category, kind, imp, text };
+      state.char.archive.push(rec);
+      return rec;
+    }
+
+    // Для самостоятельных сообщений: чаще возвращаться к желаниям и планам
+    function pickInitiativeMemory() {
+      const arch = state.char.archive || []; if (!arch.length) return null;
+      const open = arch.filter(a => a.kind === 'wish' || a.kind === 'plan');
+      const pool = (open.length && Math.random() < 0.7) ? open : arch;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function renderMemoryFolders(box) {
+      const q = String((document.getElementById('mem-search') || {}).value || '').trim().toLowerCase();
+      const arch = state.char.archive || [];
+      if (!arch.length) { box.innerHTML = '<div style="font-size:12px; opacity:0.75;">Пока пусто: всё, что ты расскажешь о себе, появится здесь по папкам.</div>'; return; }
+      const groups = {};
+      arch.forEach((it, idx) => { if (q && !`${it.text} ${it.category}`.toLowerCase().includes(q)) return; const c = it.category || 'Другое'; (groups[c] = groups[c] || []).push([it, idx]); });
+      const names = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
+      box.innerHTML = names.length ? `<div style="font-size:11px; opacity:0.7; margin-bottom:4px;">Всего записей: ${arch.length}. Наоя хранит всё и достаёт нужное по теме разговора.</div>` + names.map((c, i) =>
+        `<details class="mem-folder" ${(q || i === 0) ? 'open' : ''}><summary>${memCatIcon(c)} ${escapeHtml(c)} <span>${groups[c].length}</span></summary>` +
+        groups[c].slice().reverse().map(([item, idx]) => `
+            <div class="memory-pill-card">
+              <div style="flex:1; min-width:0;">
+                <span class="memory-cat-tag">${item.kind === 'wish' ? 'хочет' : item.kind === 'plan' ? 'план' : item.kind === 'core' ? 'важное' : 'факт'}</span>
+                <span style="font-size:10.5px; opacity:0.65;">${escapeHtml(item.date || '')} • ${escapeHtml(memAgeLabel(item.date))}</span>
+                <div style="margin-top:3px; font-weight:600;">${escapeHtml(item.text)}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button type="button" class="regen-link" style="color:var(--accent-deep);" onclick="editMemoryFact(${idx})">Ред.</button>
+                <button type="button" class="regen-link" style="color:var(--err-bg);" onclick="deleteMemoryFact(${idx})">✕</button>
+              </div>
+            </div>`).join('') + '</details>').join('') : '<div style="font-size:12px; opacity:0.75;">Ничего не найдено</div>';
+    }
+
+    function migrateMemory() {
+      state.char.archive = (state.char.archive || []).map(a => ({ ...a, kind: a.kind || 'fact', imp: Number(a.imp) || 1, category: a.category || 'Другое' }));
+    }
+
+    // Разовая уборка: из старых сообщений вырезаются обрывки «"actions": [...]», попавшие в чат из-за прежней ошибки
+    function cleanupBrokenMessages() {
+      let changed = 0;
+      (state.branches || []).forEach(b => {
+        b.messages = (b.messages || []).filter(m => {
+          if (m.role !== 'ai' || typeof m.text !== 'string' || !/["”“']?actions["”“']?\s*:\s*\[/i.test(m.text)) return true;
+          m.text = pullActionsFragment(m.text).text; changed++;
+          return !!(m.text || m.stickerUrl || m.photo);
+        });
+      });
+      return changed;
+    }
+
     function deleteMemoryFact(idx) {
       state.char.archive.splice(idx, 1);
       bumpRevisionAndSave();
@@ -1605,23 +1738,7 @@ alter table public.naoya_state disable row level security;</div>
     function renderTransparentMemoryAndPlans() {
       const memBox = document.getElementById('memory-notes-list');
       const arch = state.char.archive || [];
-      if (memBox) {
-        memBox.innerHTML = arch.length
-          ? arch.map((item, idx) => `
-            <div class="memory-pill-card">
-              <div style="flex:1; min-width:0;">
-                <span class="memory-cat-tag">${escapeHtml(item.category || 'Факт')}</span>
-                <span style="font-size:10.5px; opacity:0.65;">${escapeHtml(item.date || '')}</span>
-                <div style="margin-top:3px; font-weight:600;">${escapeHtml(item.text)}</div>
-              </div>
-              <div style="display:flex; gap:6px; flex-shrink:0;">
-                <button type="button" class="regen-link" style="color:var(--accent-deep);" onclick="editMemoryFact(${idx})">Ред.</button>
-                <button type="button" class="regen-link" style="color:var(--err-bg);" onclick="deleteMemoryFact(${idx})">✕</button>
-              </div>
-            </div>
-          `).join('')
-          : '<div style="font-size:12px; opacity:0.75;">Пока пусто — всё, что ты расскажешь о себе, появится здесь.</div>';
-      }
+      if (memBox) renderMemoryFolders(memBox);
 
       const plansBox = document.getElementById('saved-plans-overview');
       if (plansBox) {
@@ -1809,6 +1926,8 @@ alter table public.naoya_state disable row level security;</div>
           if (!Array.isArray(state.profileLinks) || !state.profileLinks.length) state.profileLinks = JSON.parse(JSON.stringify(DEFAULT_PROFILE_LINKS));
           migratePersona();
           migrateFinance();
+          migrateMemory();
+          cleanupBrokenMessages();
         }
       } catch (_) {}
       ensureTodayDailyStats();
@@ -2245,13 +2364,8 @@ alter table public.naoya_state disable row level security;</div>
         if (!act?.type) continue;
 
         if (act.type === 'archive_fact' && act.text) {
-          state.char.archive.push({
-            id: 'mem_' + Date.now() + Math.random().toString(36).slice(2, 5),
-            date: formatYMD(new Date()),
-            category: String(act.category || 'Факт'),
-            text: String(act.text).trim()
-          });
-          showToast(`🧠 Записано в память: ${act.category || 'Факт'}`);
+          const rec = addMemoryFact(act);
+          if (rec) showToast(`🧠 Запомнил: ${rec.category}${rec.kind === 'wish' ? ' (хочет)' : ''}`);
         } else if (act.type === 'set_budget') {
           const newB = Math.max(0, Number(act.budget ?? act.amount ?? act.rub) || 0);
           state.finance.monthlyBudget = newB;
@@ -2348,7 +2462,8 @@ alter table public.naoya_state disable row level security;</div>
       const linksList = state.profileLinks.map(l => `${l.title}${l.note ? ' (' + l.note + ')' : ''}: ${l.url || 'не указана'}`).join(' | ');
       const stickersList = state.stickers.length ? state.stickers.map(s => `"${s.tag}"`).join(', ') : 'пока нет';
       const plansList = state.calendar.slice(0, 15).map(c => `${c.date}: ${c.note}`).join('; ') || 'нет записанных планов';
-      const archiveSummary = (state.char.archive || []).length ? state.char.archive.slice(-40).map(a => `[${a.date}] (${a.category}): ${a.text}`).join('; ') : 'пока пусто';
+      const _qText = branch.messages.filter(m => m.role === 'user' && m.text).slice(-3).map(m => m.text).join(' ');
+      const archiveSummary = (state.char.archive || []).length ? formatMemoriesForPrompt(selectMemories(_qText, Date.now(), 32)) : 'пока пусто';
 
       const totalKcal = getTodayKcal();
       const _fs = getFinanceSummary();
@@ -2363,7 +2478,8 @@ alter table public.naoya_state disable row level security;</div>
 - Финансы: бюджет месяца ${budget} ₽, потрачено в этом месяце ${totalRub} ₽, остаток ${leftRub} ₽; сегодня потрачено ${_fs.spentToday} ₽ при лимите ${_fs.dailyLimit} ₽ (можно ещё ${_fs.leftToday} ₽).
 - Планы в календаре: [${plansList}]. Прогноз цикла: [${forecast.summaryText}].
 - Профили хозяйки: ${linksList}.
-- Память о хозяйке: ${archiveSummary}.
+- Память о хозяйке (всего записей: ${(state.char.archive || []).length}; ниже самые уместные к теме, остальное хранится): ${archiveSummary}.
+- ПАМЯТЬ КАК У ЖИВОГО ДРУГА: если в памяти есть что-то из прошлого, что подходит к теме разговора (желание что-то попробовать, обещание, план, любимое), САМ естественно напомни об этом со ссылкой на время («помнишь, ~2 месяца назад ты хотела...»). Не выдумывай того, чего нет в памяти, и не вспоминай по пустякам.
 - Ближайшие 3 недели (день недели = дата): ${buildDateTable(now)}. «В субботу» = ближайшая суббота из этого списка, даты считать только по ней.
 - Доступные стикеры (кидай САМ по ситуации через send_sticker, без просьбы; тег в тексте не пиши): ${stickersList}. Ответов подряд без стикера: ${countRepliesSinceSticker(branch)}${countRepliesSinceSticker(branch) >= 3 ? ' — пора кинуть стикер, если есть подходящий' : ''}.
 ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
@@ -2384,7 +2500,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 - Удалить трату (последнюю с таким названием): {"type": "remove_expense", "name": "..."}
 - Дневной лимит трат (0 = считать автоматически): {"type": "set_daily_limit", "rub": 1500}
 - Записать план в календарь: {"type": "add_calendar", "date": "YYYY-MM-DD", "end": "YYYY-MM-DD", "note": "..."}
-- Записать факт о ней в память: {"type": "archive_fact", "category": "Факт / Вкусы / Фильмы / Игры / Обещание", "text": "..."}
+- Записать в память: {"type": "archive_fact", "text": "коротко и конкретно", "category": "Игры / Аниме и кино / Еда / Музыка / Учёба / Дом и быт / Планы / Люди / Самочувствие / Деньги / Другое", "kind": "fact | wish (хочет попробовать или сделать что-то) | plan | event | core (самое важное о ней)", "imp": 1-3}. Желания («хочу попробовать X») записывай ВСЕГДА как wish, они пригодятся позже.
 - Собрать и отдать файл: {"type": "create_file", "filename": "name", "ext": "txt | md | csv | doc | html | json", "content": "полный текст файла"}
 - Поставить будильник Samsung: {"type": "set_alarm", "hour": 7, "minute": 0, "label": "Подъём"}
 - Таймер: {"type": "set_timer", "seconds": 600, "label": "Таймер"}
@@ -2520,8 +2636,8 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       if (chosen === 'plan_reminder' && (todayPlans.length || tomorrowPlans.length)) {
         promptInstruction = `Ты сам решил написать хозяйке в чат и напомнить про её планы/обещания! На сегодня (${todayStr}): [${todayPlans.join('; ') || 'нет'}], на завтра (${tomorrowStr}): [${tomorrowPlans.join('; ') || 'нет'}]. Спроси прямо, помнит ли она об этом и собирается ли делать.`;
       } else if (chosen === 'past_memory_topic' && (state.char.archive || []).length) {
-        const rndFact = state.char.archive[Math.floor(Math.random() * state.char.archive.length)];
-        promptInstruction = `Ты сам решил написать хозяйке и вернуться к прошлой теме из вашей памяти: «${rndFact.text}» (${rndFact.category}, от ${rndFact.date}). Развей эту тему или подколи её по этому поводу.`;
+        const rndFact = pickInitiativeMemory();
+        promptInstruction = `Ты сам решил написать хозяйке и вернуться к прошлой теме из вашей памяти: «${rndFact.text}» (${rndFact.category}, ${memAgeLabel(rndFact.date)}). Развей эту тему или подколи её по этому поводу.`;
       } else {
         promptInstruction = `Ты сам решил первым написать хозяйке в чат на абсолютно любую рандомную тему, которая пришла тебе в голову прямо сейчас (внезапная мысль, наблюдение, подколка, провокационный вопрос или идея — без цензуры и шаблонов, в 2 коротких сообщениях).`;
       }
@@ -3718,6 +3834,8 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       if (!state.branches.some(b => b.id === state.activeBranchId)) state.activeBranchId = state.branches[0].id;
       if (typeof migratePersona === 'function') migratePersona();
       if (typeof migrateFinance === 'function') migrateFinance();
+      if (typeof migrateMemory === 'function') migrateMemory();
+      if (typeof cleanupBrokenMessages === 'function') cleanupBrokenMessages();
     }
 
     // Возвращает, сколько локальных записей было добавлено к облачным
