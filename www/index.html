@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#443C3D" />
+  <meta name="theme-color" content="#f0e2ca" />
   <title>Naoya OS v5.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Cormorant+Garamond:ital,wght@0,700;1,600;1,700&family=Marck+Script&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Cormorant+Garamond:ital,wght@0,700;1,600;1,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Marck+Script&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-main: #2B2526;
@@ -580,8 +580,9 @@
     .msg-flash .bubble { animation: msgFlash 1.1s ease 2; }
     @keyframes msgFlash { 0%,100% { box-shadow: 0 0 0 0 rgba(181,155,121,0); } 50% { box-shadow: 0 0 0 7px rgba(181,155,121,0.55); } }
   </style>
+  <link rel="stylesheet" href="retro.css" />
 </head>
-<body class="pal-04">
+<body class="pal-04" data-tab="chat">
   <div class="paper-grain-overlay"></div>
   <canvas id="fx-canvas"></canvas>
 
@@ -589,10 +590,10 @@
     <!-- ВЕРХНЯЯ ШАПКА -->
     <header class="top-header">
       <div class="header-card">
-        <div class="avatar-wrap spring-btn" onclick="openNaoyaDossier()" title="Досье и память">
-          <img id="header-avatar" class="avatar-img" alt="Avatar" />
-          <span class="online-dot"></span>
-        </div>
+        <button type="button" class="avatar-wrap spring-btn" onclick="openNaoyaDossier()" title="Досье и память" aria-label="Досье и память">
+          <img id="header-avatar" class="avatar-img" alt="" />
+          <span class="online-dot" aria-hidden="true"></span>
+        </button>
         <div class="header-info">
           <div class="name-row">
             <span id="header-name" class="char-name" onclick="openNaoyaDossier()">Наоя</span>
@@ -601,7 +602,7 @@
           <div class="status-line">
             <span id="weather-header-text">Саратов • 0°C</span>
             <span>•</span>
-            <span id="cloud-status-btn" class="cloud-pill err" onclick="openCloudDiag()">Облако</span>
+            <button type="button" id="cloud-status-btn" class="cloud-pill err" onclick="openCloudDiag()">Облако</button>
           </div>
         </div>
         <div class="header-actions">
@@ -628,7 +629,7 @@
 
     <!-- ПАНЕЛЬ ВЕТОК, ЯЧЕЕК И СТАТОВ -->
     <div class="sub-controls">
-      <div class="branches-row" id="branches-container"></div>
+      <div class="branches-row" id="branches-container" aria-label="Ветки чата"></div>
 
       <div class="branches-row" id="ai-mode-pills">
         <button type="button" class="branch-pill mode-chip spring-btn active" data-aimode="chat" onclick="setActiveAiMode('chat')">💬 Наоя</button>
@@ -669,9 +670,12 @@
     <main class="tab-views">
       <!-- 1. ЧАТ -->
       <section id="pane-chat" class="tab-pane active">
-        <div id="chat-messages" class="chat-messages"></div>
-        <div style="padding: 0 12px 4px;">
-          <div id="typing-indicator" class="typing-indicator">печатает</div>
+        <div id="chat-messages" class="chat-messages" aria-label="Сообщения"></div>
+        <div style="padding: 0 12px;">
+          <div id="typing-indicator" class="typing-indicator" role="status">
+            <img id="typing-pianist" alt="" width="536" height="414" hidden />
+            <span id="typing-label" class="typing-label"></span>
+          </div>
         </div>
 
         <div id="edit-mode-bar" class="edit-mode-bar">
@@ -691,6 +695,7 @@
         </div>
 
         <div class="composer-wrap">
+          <div id="sticker-picker" class="sticker-picker" hidden></div>
           <div class="composer-box">
             <input type="file" id="photo-file-input" accept="image/*" style="display:none" onchange="handlePhotoSelected(event)" />
             <input type="file" id="doc-file-input" accept=".txt,.md,.json,.csv,.js,.py,.html,.xml,.log,.pdf,.doc,.docx,.rtf,.ini,.yaml,.yml,text/*" style="display:none" onchange="handleDocSelected(event)" />
@@ -703,16 +708,21 @@
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
             </button>
 
+            <button type="button" id="sticker-picker-toggle" class="composer-tool-btn spring-btn" onclick="toggleStickerPicker()" title="Стикеры" aria-label="Стикеры" aria-controls="sticker-picker" aria-expanded="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M14 20v-4a2 2 0 0 1 2-2h4M7 12c.5 2 3.5 2 4 0M7 8h1m4 0h1"/></svg>
+            </button>
+
             <textarea
               id="chat-input"
               class="composer-textarea"
               rows="1"
               enterkeyhint="enter"
-              placeholder="Напиши Наое, кинь ссылку или попроси собрать файл..."
+              placeholder="Сообщение…"
+              aria-label="Сообщение Наое"
               oninput="onUserTypingInput(this)"
             ></textarea>
 
-            <button type="button" class="continue-btn spring-btn" onclick="continueAiThought()">Ещё »</button>
+            <button type="button" class="continue-btn spring-btn" onclick="continueAiThought()" title="Продолжить ответ" aria-label="Продолжить ответ"><span>Ещё</span> »</button>
 
             <button type="button" id="angle-toggle-btn" class="angle-toggle-btn spring-btn" onclick="toggleSendOrMicMode()" title="Отправка / Голос">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
@@ -731,14 +741,15 @@
         <div class="scroll-section">
           <div class="editorial-block cream">
             <div class="editorial-heading">
-              <span id="naoya-card-title">Наоя • Состояние</span>
+              <span id="naoya-card-title">Наоя</span>
               <span class="editorial-sub-tag" id="exe-pose-badge">NORMAL</span>
             </div>
             <div class="pose-showcase">
               <div class="pose-frame" id="pose-frame-box">
                 <img id="tama-fullbody-img" alt="Наоя" style="display:none;" />
-                <div id="pose-empty-hint" style="text-align:center; font-size:11.5px; opacity:0.75; padding:10px;">
-                  Место для полноростового арта (можно загрузить в Настройках)
+                <div id="pose-empty-hint" class="pose-fallback">
+                  <img id="tama-portrait-img" alt="" />
+                  <button type="button" class="pose-empty-button" onclick="triggerPoseUpload('normal')">Добавить арт в полный рост</button>
                 </div>
               </div>
               <div>
@@ -768,9 +779,6 @@
             <div class="editorial-heading">
               <span>Что он знает о тебе</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="addMemoryFactManual()">+ Запись</button>
-            </div>
-            <div style="font-size:11.5px; opacity:0.85; margin-bottom:8px;">
-              Все факты, вкусы, фильмы, игры и обещания, которые Наоя сохранил. Любую запись можно изменить или удалить.
             </div>
             <input type="text" id="mem-search" class="text-input" placeholder="Поиск по памяти..." style="margin-bottom:6px;" oninput="renderTransparentMemoryAndPlans()" />
             <div id="memory-notes-list"></div>
@@ -918,21 +926,7 @@
               <span>Генератор файлов</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="openFileBuilderModal()">Собрать файл</button>
             </div>
-            <div style="font-size:12px; opacity:0.82;">
-              Попроси Наою в чате собрать конспект, таблицу расходов, список фильмов или документ (<code>.txt</code>, <code>.md</code>, <code>.csv</code>, <code>.json</code>, <code>.html</code>, <code>.doc</code>) или создай файл вручную здесь.
-            </div>
-          </div>
 
-          <div class="editorial-block">
-            <div class="editorial-heading">
-              <span>Музыка</span>
-              <button type="button" class="soft-btn sand spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="document.getElementById('audio-file-input').click()">+ Треки</button>
-            </div>
-            <input type="file" id="audio-file-input" accept="audio/*" multiple style="display:none" onchange="handleAudioUpload(event)" />
-            <div class="playlist-chips" id="playlist-filter-row"></div>
-            <div id="audio-track-name" style="font-size:11.5px; color:var(--text-secondary); margin-bottom:6px;">Выбери трек</div>
-            <audio id="local-audio-player" controls style="width:100%; height:36px; margin-bottom:8px;"></audio>
-            <div id="tracks-list"></div>
           </div>
 
           <div class="editorial-block cream">
@@ -948,12 +942,24 @@
             <div class="editorial-heading"><span>Личный блокнот</span></div>
             <textarea id="scratchpad-area" class="area-input" placeholder="Заметки..." oninput="saveScratchpad()"></textarea>
           </div>
+
+          <details class="editorial-block media-music">
+            <summary>Локальные треки</summary>
+            <div style="margin:8px 0;">
+              <button type="button" class="soft-btn sand spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="document.getElementById('audio-file-input').click()">+ Треки</button>
+            </div>
+            <input type="file" id="audio-file-input" accept="audio/*" multiple style="display:none" onchange="handleAudioUpload(event)" />
+            <div class="playlist-chips" id="playlist-filter-row"></div>
+            <div id="audio-track-name" style="font-size:11.5px; color:var(--text-secondary); margin-bottom:6px;">Выбери трек</div>
+            <audio id="local-audio-player" controls style="width:100%; height:36px; margin-bottom:8px;"></audio>
+            <div id="tracks-list"></div>
+          </details>
         </div>
       </section>
     </main>
 
     <!-- НИЖНЯЯ НАВИГАЦИЯ -->
-    <nav id="bottom-nav" class="bottom-nav"></nav>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Разделы Наои"></nav>
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: ГЕНЕРАТОР ФАЙЛОВ -->
@@ -1344,7 +1350,7 @@ alter table public.naoya_state disable row level security;</div>
       { id: 'naoya', label: 'Наоя', icon: 'user' },
       { id: 'calendar', label: 'Календарь', icon: 'cal' },
       { id: 'tracker', label: 'Финансы', icon: 'chart' },
-      { id: 'media', label: 'Медиа', icon: 'music' }
+      { id: 'media', label: 'Медиа', icon: 'media' }
     ];
 
     const DEFAULT_PROFILE_LINKS = [
@@ -1379,7 +1385,6 @@ alter table public.naoya_state disable row level security;</div>
           grain: true
         }
       },
-      tabs: JSON.parse(JSON.stringify(DEFAULT_TABS)),
       char: {
         name: 'Наоя',
         avatar: DEFAULT_PORTRAIT_AVATAR,
@@ -1981,17 +1986,23 @@ alter table public.naoya_state disable row level security;</div>
       document.getElementById('header-emotion').textContent = state.char.emotion || 'ухмыляется';
 
       const poseKey = getCurrentPoseKey();
-      document.getElementById('exe-pose-badge').textContent = poseKey.toUpperCase();
+      document.getElementById('naoya-card-title').textContent = state.char.name || 'Наоя';
+      document.getElementById('exe-pose-badge').textContent = {
+        normal: 'В обычном настроении', angry: 'Раздражён', sleepy: 'Сонный', relaxed: 'Расслаблен'
+      }[poseKey];
       const poseUrl = state.char.poses?.[poseKey] || state.char.poses?.normal || '';
+      document.getElementById('pose-frame-box').dataset.pose = poseKey;
       const fullImg = document.getElementById('tama-fullbody-img');
       const hintBox = document.getElementById('pose-empty-hint');
       if (poseUrl) {
-        fullImg.src = poseUrl;
+        if (fullImg.getAttribute('src') !== poseUrl) fullImg.src = poseUrl;
         fullImg.style.display = 'block';
         hintBox.style.display = 'none';
       } else {
+        fullImg.removeAttribute('src');
         fullImg.style.display = 'none';
-        hintBox.style.display = 'block';
+        document.getElementById('tama-portrait-img').src = av;
+        hintBox.style.display = '';
       }
 
       const wTemp = state.weatherCache && state.weatherCache.temp !== null
@@ -2040,6 +2051,7 @@ alter table public.naoya_state disable row level security;</div>
         btn.type = 'button';
         btn.className = 'branch-pill spring-btn' + (br.id === state.activeBranchId ? ' active' : '');
         btn.textContent = br.title;
+        btn.setAttribute('aria-pressed', String(br.id === state.activeBranchId));
         btn.onclick = () => { state.activeBranchId = br.id; cancelEditMessage(); saveState(); renderBranches(); renderMessages(); };
         container.appendChild(btn);
       });
@@ -2063,7 +2075,13 @@ alter table public.naoya_state disable row level security;</div>
       const box = document.getElementById('chat-messages');
       const branch = getActiveBranch();
       const av = state.char.avatar || DEFAULT_PORTRAIT_AVATAR;
-      box.innerHTML = '';
+      box.replaceChildren();
+      if (!branch.messages.length) {
+        const empty = document.createElement('p');
+        empty.className = 'chat-empty';
+        empty.textContent = 'Здесь пока пусто. Напиши первое сообщение.';
+        box.appendChild(empty);
+      }
 
       branch.messages.forEach((msg, idx) => {
         const row = document.createElement('div');
@@ -2077,6 +2095,7 @@ alter table public.naoya_state disable row level security;</div>
           const sImg = document.createElement('img');
           sImg.src = msg.stickerUrl;
           sImg.className = 'chat-sticker';
+          sImg.alt = msg.stickerTag || 'Стикер';
           bubble.appendChild(sImg);
         } else {
           if (msg.photo) {
@@ -2222,16 +2241,18 @@ alter table public.naoya_state disable row level security;</div>
       renderMessages();
 
       if (detectedUrls.length && msgObj) {
-        const typing = document.getElementById('typing-indicator');
-        typing.textContent = `${state.char.name} изучает ссылку...`;
-        typing.classList.add('visible');
-        const parts = [];
-        for (const u of detectedUrls.slice(0, 2)) {
-          const preview = await fetchWebPagePreview(u);
-          parts.push(preview ? `Источник (${u}):\n${preview}` : `Ссылка (${u}): найди инфу и отзывы через веб-поиск.`);
+        showTypingStatus(`${state.char.name} изучает ссылку…`);
+        try {
+          const parts = [];
+          for (const u of detectedUrls.slice(0, 2)) {
+            const preview = await fetchWebPagePreview(u);
+            parts.push(preview ? `Источник (${u}):\n${preview}` : `Ссылка (${u}): найди инфу и отзывы через веб-поиск.`);
+          }
+          msgObj.webContext = parts.join('\n\n');
+          bumpRevisionAndSave();
+        } finally {
+          hideTypingStatus();
         }
-        msgObj.webContext = parts.join('\n\n');
-        bumpRevisionAndSave();
       }
 
       if (activeAiMode === 'image') {
@@ -2441,15 +2462,31 @@ alter table public.naoya_state disable row level security;</div>
       if (chTr) renderTrackers();
     }
 
+    function showTypingStatus(label) {
+      const indicator = document.getElementById('typing-indicator');
+      const pianist = document.getElementById('typing-pianist');
+      const motionAllowed = state.config.effects !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      pianist.src = motionAllowed ? 'assets/piano-loop.gif' : 'assets/piano-still.png';
+      pianist.hidden = false;
+      document.getElementById('typing-label').textContent = label;
+      indicator.classList.add('visible');
+    }
+
+    function hideTypingStatus() {
+      document.getElementById('typing-indicator').classList.remove('visible');
+      const pianist = document.getElementById('typing-pianist');
+      pianist.hidden = true;
+      pianist.removeAttribute('src');
+      document.getElementById('typing-label').textContent = '';
+    }
+
     async function fetchAiReply(systemHint = '', opts = {}) {
       const key = (state.config.orKey || '').trim();
       if (!key) { if (!opts.isProactive) showToast('Вставь OpenRouter API Key в настройках'); return; }
       if (isAiBusy) return;
       isAiBusy = true;
 
-      const typing = document.getElementById('typing-indicator');
-      typing.textContent = `${state.char.name} печатает`;
-      typing.classList.add('visible');
+      showTypingStatus(`${state.char.name} печатает…`);
 
       const branch = getActiveBranch();
       const recent = branch.messages.slice(-18);
@@ -2602,7 +2639,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       } catch (err) {
         if (!opts.isProactive) showToast('Ошибка ИИ: ' + err.message);
       } finally {
-        typing.classList.remove('visible');
+        hideTypingStatus();
         isAiBusy = false;
       }
     }
@@ -3193,7 +3230,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
     async function generateImageViaOpenRouter(promptText) {
       const key = (state.config.orKey || '').trim(); if (!key) return showToast('Вставь OpenRouter API Key'); if (isAiBusy) return; isAiBusy = true;
-      const typing = document.getElementById('typing-indicator'); typing.textContent = `${state.char.name} рисует`; typing.classList.add('visible');
+      showTypingStatus(`${state.char.name} рисует…`);
       const model = (state.config.imgModel && !/image-preview$/.test(state.config.imgModel)) ? state.config.imgModel : 'google/gemini-2.5-flash-image';
       const headers = { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' };
       let imgUrl = null, failText = '';
@@ -3223,7 +3260,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       } catch (err) {
         getActiveBranch().messages.push({ id: 'img_' + Date.now(), role: 'ai', text: `не вышло нарисовать: ${err.message}`, ts: Date.now() });
         showToast('Генератор: ' + err.message);
-      } finally { typing.classList.remove('visible'); isAiBusy = false; }
+      } finally { hideTypingStatus(); isAiBusy = false; }
       bumpRevisionAndSave(); renderMessages();
     }
 
@@ -3333,23 +3370,28 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       if (iconKey === 'user') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="7.5" r="4" fill="#B59B79" stroke="currentColor" stroke-width="1.8"/><path d="M5 20.5v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1.5" stroke="currentColor" stroke-width="1.8"/></svg>';
       if (iconKey === 'cal') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 9.5h18" stroke="currentColor" stroke-width="1.8"/><rect x="7" y="13" width="4" height="4" rx="1" fill="#B59B79"/></svg>';
       if (iconKey === 'chart') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="5" y="12" width="3.5" height="8" rx="1.2" fill="#B59B79" stroke="currentColor" stroke-width="1.5"/><rect x="10.2" y="6" width="3.5" height="14" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="15.5" y="9" width="3.5" height="11" rx="1.2" fill="#B59B79" stroke="currentColor" stroke-width="1.5"/></svg>';
-      if (iconKey === 'music') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l11-2v13" stroke="currentColor" stroke-width="1.8"/><circle cx="6.5" cy="18" r="2.8" fill="#B59B79" stroke="currentColor" stroke-width="1.6"/><circle cx="17.5" cy="16" r="2.8" fill="#B59B79" stroke="currentColor" stroke-width="1.6"/></svg>';
+      if (iconKey === 'media') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/><path d="m3 17 5-4 3 2 4-5 6 6"/></svg>';
       return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M21 14.5a2.5 2.5 0 0 1-2.5 2.5H8l-4.5 3.5V5.5A2.5 2.5 0 0 1 6 3h12.5A2.5 2.5 0 0 1 21 5.5z" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="#B59B79"/><circle cx="12.5" cy="10" r="1.3" fill="#B59B79"/><circle cx="16" cy="10" r="1.3" fill="#B59B79"/></svg>';
     }
 
     function renderBottomNav(activeTabId = 'chat') {
       const nav = document.getElementById('bottom-nav'); nav.innerHTML = '';
-      state.tabs.forEach((tab) => {
+      DEFAULT_TABS.forEach((tab) => {
         const btn = document.createElement('button'); btn.type = 'button';
         btn.className = 'nav-item spring-btn' + (tab.id === activeTabId ? ' active' : '');
         btn.innerHTML = `${getTabIconSvg(tab.icon)}<span>${escapeHtml(tab.label)}</span>`;
+        if (tab.id === activeTabId) btn.setAttribute('aria-current', 'page');
+        btn.setAttribute('aria-controls', 'pane-' + tab.id);
         btn.onclick = () => switchTab(tab.id); nav.appendChild(btn);
       });
     }
 
     function switchTab(tabName) {
-      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-      const pane = document.getElementById('pane-' + tabName); if (pane) pane.classList.add('active');
+      const pane = document.getElementById('pane-' + tabName);
+      if (!pane) return;
+      document.body.dataset.tab = tabName;
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p === pane));
+      if (tabName !== 'chat') toggleStickerPicker(false);
       renderBottomNav(tabName);
     }
 
@@ -3364,14 +3406,89 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
     function stopMiniPlayer() { document.getElementById('local-audio-player').pause(); document.getElementById('mini-player-bar').classList.remove('visible'); }
 
     function handleStickerUpload(ev) { const f = ev.target.files?.[0]; if (!f) return; const tag = prompt('Тег/эмоция стикера:', f.name.replace(/\.[^/.]+$/, '').slice(0, 20)); if (tag === null) { ev.target.value = ''; return; } const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), sc = Math.min(1, 220 / Math.max(img.width, img.height)); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); state.stickers.push({ id: 'st_' + Date.now(), tag: tag.trim() || 'реакция', dataUrl: c.toDataURL('image/webp', 0.82) }); bumpRevisionAndSave(); renderMediaBank(); syncCloud(false); }; img.src = r.result; }; r.readAsDataURL(f); ev.target.value = ''; }
-    function sendStickerAsUser(id) { const st = state.stickers.find(s => s.id === id); if (!st) return; getActiveBranch().messages.push({ id: 'ust_' + Date.now(), role: 'user', stickerUrl: st.dataUrl, stickerTag: st.tag, ts: Date.now() }); bumpRevisionAndSave(); switchTab('chat'); renderMessages(); fetchAiReply(`Она отправила стикер «${st.tag}». Ответь по смыслу, без тега в тексте!`); }
+    function sendStickerAsUser(id) {
+      const sticker = state.stickers.find(item => item.id === id);
+      if (!sticker) return;
+      toggleStickerPicker(false);
+      const now = Date.now();
+      state.lastUserInteractionTs = now;
+      getActiveBranch().messages.push({ id: 'ust_' + now, role: 'user', stickerUrl: sticker.dataUrl, stickerTag: sticker.tag, ts: now });
+      bumpRevisionAndSave();
+      switchTab('chat');
+      renderMessages();
+      fetchAiReply(`Она отправила стикер «${sticker.tag}». Ответь по смыслу, без тега в тексте!`);
+    }
+
+    function toggleStickerPicker(open) {
+      const picker = document.getElementById('sticker-picker');
+      picker.hidden = !(open ?? picker.hidden);
+      document.getElementById('sticker-picker-toggle').setAttribute('aria-expanded', String(!picker.hidden));
+      if (!picker.hidden) renderStickerGrid(picker, false);
+    }
+
+    function renderStickerGrid(container, editable) {
+      const grid = editable ? container : document.createElement('div');
+      if (!editable) grid.className = 'sticker-grid';
+      grid.replaceChildren();
+      for (const sticker of state.stickers) {
+        const card = document.createElement('div');
+        card.className = 'sticker-card';
+
+        const send = document.createElement('button');
+        send.type = 'button';
+        send.className = 'sticker-select spring-btn';
+        send.setAttribute('aria-label', 'Отправить стикер «' + sticker.tag + '»');
+        send.onclick = () => sendStickerAsUser(sticker.id);
+        const image = document.createElement('img');
+        image.src = sticker.dataUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        const tag = document.createElement('span');
+        tag.className = 'sticker-tag-lbl';
+        tag.textContent = sticker.tag;
+        send.append(image, tag);
+        card.appendChild(send);
+
+        if (editable) {
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'sticker-del';
+          remove.textContent = '×';
+          remove.setAttribute('aria-label', 'Удалить стикер «' + sticker.tag + '»');
+          remove.onclick = () => {
+            state.stickers = state.stickers.filter(item => item.id !== sticker.id);
+            bumpRevisionAndSave();
+            renderMediaBank();
+          };
+          card.appendChild(remove);
+        }
+        grid.appendChild(card);
+      }
+      if (!editable) container.replaceChildren(grid);
+      if (!state.stickers.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Стикеров пока нет.';
+        empty.style.gridColumn = '1 / -1';
+        grid.appendChild(empty);
+        if (!editable) {
+          const manage = document.createElement('button');
+          manage.type = 'button';
+          manage.className = 'soft-btn';
+          manage.textContent = 'Открыть стикерпак';
+          manage.onclick = () => switchTab('media');
+          grid.appendChild(manage);
+        }
+      }
+    }
 
     function renderMediaBank() {
       const playlists = ['Все', ...new Set(state.tracksMeta.map(t => t.playlist || 'Общий'))];
       document.getElementById('playlist-filter-row').innerHTML = playlists.map(pl => `<button type="button" class="branch-pill ${pl === activePlaylistFilter ? 'active' : ''}" onclick="activePlaylistFilter='${pl}'; renderMediaBank();">${escapeHtml(pl)}</button>`).join('');
       const filtered = activePlaylistFilter === 'Все' ? state.tracksMeta : state.tracksMeta.filter(t => (t.playlist || 'Общий') === activePlaylistFilter);
       document.getElementById('tracks-list').innerHTML = filtered.length ? filtered.map(t => `<div class="list-item"><div style="flex:1; cursor:pointer;" onclick="playTrackById('${t.id}')"><strong>▶ ${escapeHtml(t.name)}</strong></div><button type="button" class="regen-link" style="color:var(--err-bg);" onclick="state.tracksMeta=state.tracksMeta.filter(x=>x.id!=='${t.id}'); bumpRevisionAndSave(); renderMediaBank();">✕</button></div>`).join('') : '<div style="font-size:12px; opacity:0.75;">Треков пока нет</div>';
-      document.getElementById('stickers-grid').innerHTML = state.stickers.length ? state.stickers.map(s => `<div class="sticker-card spring-btn" onclick="sendStickerAsUser('${s.id}')"><button type="button" class="sticker-del" onclick="event.stopPropagation(); state.stickers=state.stickers.filter(x=>x.id!=='${s.id}'); bumpRevisionAndSave(); renderMediaBank();">✕</button><img src="${s.dataUrl}" /><span class="sticker-tag-lbl">${escapeHtml(s.tag)}</span></div>`).join('') : '<div style="grid-column:1/-1; font-size:12px; opacity:0.75;">Стикеров пока нет</div>';
+      renderStickerGrid(document.getElementById('stickers-grid'), true);
+      const picker = document.getElementById('sticker-picker');
+      if (!picker.hidden) renderStickerGrid(picker, false);
     }
 
     function saveScratchpad() { state.scratchpad = document.getElementById('scratchpad-area').value; saveState(); }
