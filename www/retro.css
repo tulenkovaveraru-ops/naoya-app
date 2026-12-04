@@ -200,13 +200,6 @@ body.pal-04 {
   object-position: center bottom;
 }
 
-.pal-04 .header-card .custom-portrait .avatar-img {
-  bottom: 0;
-  height: 100%;
-  object-fit: cover;
-  mask-image: linear-gradient(90deg, transparent, black 18%, black 86%, transparent);
-}
-
 .pal-04 .header-card .online-dot { display: none; }
 .pal-04 .header-info { position: absolute; inset: 0 45% 0 12px; pointer-events: none; }
 .pal-04 .name-row { display: block; position: absolute; top: 5%; left: 1%; max-width: 100%; }
