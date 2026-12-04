@@ -46,10 +46,6 @@ body:not([data-tab="chat"]) .stats-strip { display: none; }
 .branch-pill.active { border: 1px solid var(--border-ink); }
 .stats-strip { border-radius: 4px; overflow-x: auto; white-space: nowrap; }
 .chat-messages { padding: 12px 13px 10px; scrollbar-width: thin; }
-body.pal-04 .chat-messages {
-  background-image: repeating-linear-gradient(transparent 0 25px, #79513e18 25px 26px);
-  background-attachment: local;
-}
 .chat-empty { margin: auto; max-width: 24ch; text-align: center; padding: 10px; color: var(--text-on-surface); background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: 4px; }
 .msg-mini-avatar { border-radius: 4px; }
 .msg-row .bubble { border-radius: 5px; border: 1px solid #35211940; box-shadow: var(--shadow-editorial); }
@@ -122,4 +118,289 @@ body.pal-04 .msg-meta, body.pal-04 .msg-meta button { color: var(--text-muted); 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition: none !important; }
+}
+
+@font-face {
+  font-family: 'Roboto Condensed Journal';
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+  src: url('assets/fonts/roboto-condensed-cyrillic-900-italic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Roboto Condensed Journal';
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+  src: url('assets/fonts/roboto-condensed-latin-900-italic.woff2') format('woff2');
+  unicode-range: U+0000-024F, U+2000-206F;
+}
+
+/* Printed journal artwork. Live labels stay readable over the texture. */
+body.pal-04 {
+  --bg-bubble-user: #dfc19a;
+  --text-user-bubble: #39251b;
+  --bg-card: #302720;
+  --accent-deep: #7d3023;
+  --journal-paper: url('assets/journal/paper.webp');
+  --journal-graphite: url('assets/journal/graphite.webp');
+}
+
+.pal-04 .app-shell:not(.has-wallpaper) {
+  background-image: var(--journal-paper);
+}
+
+.ui-art, .section-art {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  vertical-align: -.2em;
+  margin-inline-end: .3em;
+  pointer-events: none;
+}
+
+.section-art { width: 1.05em; height: 1.05em; }
+
+.pal-04 .top-header { padding: 0; }
+
+.pal-04 .header-card {
+  display: block;
+  height: clamp(116px, 30vw, 150px);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  background: #a52e1c url('assets/journal/masthead.webp') center / 100% 100% no-repeat;
+  isolation: isolate;
+}
+
+.pal-04 .header-card .avatar-wrap {
+  position: absolute;
+  inset: 0 23px 0 auto;
+  width: 61%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: none;
+  border-radius: 0;
+}
+
+.pal-04 .header-card .avatar-img {
+  position: absolute;
+  right: 0;
+  bottom: -30%;
+  width: 100%;
+  height: 141%;
+  border: 0;
+  background: transparent;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.pal-04 .header-card .custom-portrait .avatar-img {
+  bottom: 0;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(90deg, transparent, black 18%, black 86%, transparent);
+}
+
+.pal-04 .header-card .online-dot { display: none; }
+.pal-04 .header-info { position: absolute; inset: 0 45% 0 12px; pointer-events: none; }
+.pal-04 .name-row { display: block; position: absolute; top: 5%; left: 1%; max-width: 100%; }
+
+.pal-04 .char-name {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 0 4px 2px 0;
+  color: #fff1d2;
+  font: italic 900 clamp(55px, 16vw, 82px)/.93 'Roboto Condensed Journal', Impact, 'Arial Black', sans-serif;
+  letter-spacing: -.06em;
+  text-transform: uppercase;
+  text-shadow: 2px 3px #24180e, 4px 6px #24180e;
+  transform: scaleX(.95);
+  transform-origin: left center;
+  pointer-events: auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pal-04 .emotion-badge { margin-top: 4px; background: #382119; color: #fff0d3; }
+.pal-04 .status-line {
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  max-width: 100%;
+  color: #fff2d6;
+  font-weight: 700;
+  text-shadow: 1px 1px 2px #32170e;
+  pointer-events: auto;
+}
+
+.pal-04 #weather-header-text { overflow: hidden; text-overflow: ellipsis; }
+.pal-04 .cloud-pill { text-shadow: none; }
+.pal-04 .cloud-pill .ui-art { width: 15px; height: 12px; }
+
+.pal-04 .header-actions {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 3px;
+  z-index: 2;
+}
+
+.pal-04 .header-actions .icon-btn {
+  height: 29px;
+  width: 33px;
+  padding: 2px;
+  border-color: #3a2117;
+  background: #efdbb4;
+  color: #302018;
+  box-shadow: 1px 2px #452719;
+}
+
+.pal-04 .header-actions .icon-btn:last-child { height: 36px; width: 33px; }
+.header-actions .control-art { width: 100%; height: 100%; margin: 0; }
+
+.chat-controls { color: var(--text-on-surface); }
+.chat-controls summary {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 28px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  list-style: none;
+}
+.chat-controls summary::-webkit-details-marker { display: none; }
+.chat-controls summary::after { content: '⌄'; }
+.chat-controls[open] summary::after { transform: rotate(180deg); }
+.chat-controls > :not(summary) { margin-top: 4px; }
+body:not([data-tab="chat"]) .chat-controls { display: none; }
+.sub-controls:not(:has(.chat-controls[open], .live-widget-bar.visible)) { padding-bottom: 0; }
+body:not([data-tab="chat"]) .sub-controls:not(:has(.live-widget-bar.visible)) { display: none; }
+
+.pal-04 .chat-messages { background-image: none; padding-top: 10px; }
+.pal-04 .msg-mini-avatar { display: none; }
+.pal-04 .msg-row.ai .msg-meta { padding-left: 4px; }
+.pal-04 .msg-row.ai .bubble:not(.sticker-bubble) {
+  position: relative;
+  padding-right: 21px;
+  border-left: 3px solid #aa3325;
+  border-radius: 1px;
+  background: #faedce var(--journal-paper) center / cover;
+}
+.pal-04 .msg-row.ai .bubble:not(.sticker-bubble)::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 15px;
+  height: 15px;
+  background: url('assets/journal/corner.webp') top right / contain no-repeat;
+  pointer-events: none;
+}
+.pal-04 .msg-row.user .bubble:not(.sticker-bubble) {
+  border-radius: 14px;
+  background: var(--bg-bubble-user);
+  color: var(--text-user-bubble);
+}
+
+.pal-04 .composer-wrap {
+  padding: 4px 7px 6px;
+  background: #29241b var(--journal-graphite) center / cover;
+  border-top: 1px solid #544733;
+}
+
+.pal-04 .composer-box {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  grid-template-areas: 'photo tools more mode' 'clip field field send';
+  gap: 1px 7px;
+  background: transparent;
+  border: 0;
+  color: #fff0d0;
+  box-shadow: none;
+}
+
+.pal-04 .composer-box > [title="Прикрепить фото"] { grid-area: photo; }
+.pal-04 #sticker-picker-toggle { grid-area: tools; justify-self: start; }
+.pal-04 .continue-btn { grid-area: more; }
+.pal-04 .angle-toggle-btn { grid-area: mode; justify-self: center; color: #fff0d0; }
+
+.pal-04 .composer-box .composer-tool-btn:not(.paperclip-btn),
+.pal-04 .composer-box .continue-btn,
+.pal-04 .composer-box .angle-toggle-btn { min-height: 28px; height: 28px; }
+
+.pal-04 .composer-box .control-art { width: 22px; height: 22px; margin: 0; }
+.pal-04 .paperclip-btn { grid-area: clip; width: 43px; height: 45px; }
+.paperclip-btn { position: relative; }
+.clip-paper, .clip-art { position: absolute; object-fit: contain; pointer-events: none; }
+.clip-paper { width: 92%; height: 70%; left: 4%; bottom: 1%; }
+.clip-art { width: 68%; height: 92%; left: 5%; top: -4%; }
+
+.pal-04 .composer-textarea {
+  grid-area: field;
+  background: #f9e9cc var(--journal-paper) center / cover;
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 10px 11px;
+}
+.pal-04 .composer-textarea::placeholder { color: #6f5741; }
+.pal-04 .send-btn { grid-area: send; width: 47px; height: 42px; border-radius: 8px; background: #b94e24; }
+.pal-04 .send-btn.mic-mode { background: #9c3d2c; }
+.pal-04 .send-btn.recording-hold, .pal-04 .send-btn.recording-locked { background: var(--rec-color); }
+.main-action-art { width: 74%; height: 77%; object-fit: contain; pointer-events: none; }
+
+.pal-04 .bottom-nav {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid #82735b;
+  padding: 4px 5px 5px;
+  gap: 1px;
+  background: #27231b var(--journal-graphite) center / cover;
+}
+.nav-art { width: 29px; height: 26px; object-fit: contain; pointer-events: none; }
+.pal-04 .nav-item {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 52px;
+  border: 0;
+  color: #fff2d6;
+  text-shadow: 0 1px 2px #24190f;
+}
+.pal-04 .nav-item.active { background: transparent; color: #fff2d6; }
+.pal-04 .nav-item.active::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  background: #a33624 url('assets/journal/active-tab.webp') center / 100% 100% no-repeat;
+  background-color: transparent;
+  animation: journal-ink-reveal .25s ease-out both;
+}
+@keyframes journal-ink-reveal {
+  from { clip-path: polygon(0 0, 2% 0, 0 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+.journal-motion-off .nav-item.active::before { animation: none; }
+.pal-04 .bottom-nav :focus-visible { outline-color: #ffdc9c; }
+
+.pal-04 .editorial-block.cream, .pal-04 .modal-header {
+  background-image: var(--journal-paper);
+  background-size: cover;
+}
+.pal-04 .editorial-block:not(.cream, .sand), .pal-04 .modal-card {
+  background-image: var(--journal-graphite);
+  background-size: cover;
 }

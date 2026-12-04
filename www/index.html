@@ -591,53 +591,41 @@
     <header class="top-header">
       <div class="header-card">
         <button type="button" class="avatar-wrap spring-btn" onclick="openNaoyaDossier()" title="Досье и память" aria-label="Досье и память">
-          <img id="header-avatar" class="avatar-img" alt="" />
+          <img id="header-avatar" class="avatar-img" src="assets/journal/portrait.webp" alt="" />
           <span class="online-dot" aria-hidden="true"></span>
         </button>
         <div class="header-info">
           <div class="name-row">
-            <span id="header-name" class="char-name" onclick="openNaoyaDossier()">Наоя</span>
+            <button type="button" id="header-name" class="char-name" onclick="openNaoyaDossier()">Наоя</button>
             <span id="header-emotion" class="emotion-badge">ухмыляется</span>
           </div>
           <div class="status-line">
             <span id="weather-header-text">Саратов • 0°C</span>
             <span>•</span>
-            <button type="button" id="cloud-status-btn" class="cloud-pill err" onclick="openCloudDiag()">Облако</button>
+            <button type="button" id="cloud-status-btn" class="cloud-pill err" onclick="openCloudDiag()"><img class="ui-art" src="assets/journal/cloud.webp" alt="" draggable="false"><span id="cloud-status-label">Облако</span></button>
           </div>
         </div>
         <div class="header-actions">
-          <button type="button" class="icon-btn spring-btn" onclick="openSeasonModal()" title="Сезон жизни">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="#B59B79" stroke="#E2D8CC" stroke-width="1.8"/>
-            </svg>
-          </button>
-          <button type="button" class="icon-btn spring-btn" onclick="triggerSpontaneousPing()" title="Пусть напишет первым">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" fill="#B59B79" stroke="#E2D8CC" stroke-width="1.8"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" stroke="#E2D8CC" stroke-width="1.8"/>
-            </svg>
-          </button>
-          <button type="button" class="icon-btn spring-btn" onclick="openSettings()" title="Настройки">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="3.5" fill="#B59B79" stroke="#E2D8CC" stroke-width="1.8"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="#E2D8CC" stroke-width="1.6"/>
-            </svg>
-          </button>
+          <button type="button" class="icon-btn spring-btn" onclick="openSeasonModal()" title="Сезон жизни" aria-label="Сезон жизни"><img class="ui-art control-art" src="assets/journal/season.webp" alt="" draggable="false"></button>
+          <button type="button" class="icon-btn spring-btn" onclick="triggerSpontaneousPing()" title="Пусть напишет первым" aria-label="Пусть напишет первым"><img class="ui-art control-art" src="assets/journal/initiative.webp" alt="" draggable="false"></button>
+          <button type="button" class="icon-btn spring-btn" onclick="openSettings()" title="Настройки" aria-label="Настройки"><img class="ui-art control-art" src="assets/journal/settings.webp" alt="" draggable="false"></button>
         </div>
       </div>
     </header>
 
     <!-- ПАНЕЛЬ ВЕТОК, ЯЧЕЕК И СТАТОВ -->
     <div class="sub-controls">
+      <details class="chat-controls">
+        <summary><img class="ui-art" src="assets/journal/branch.webp" alt="" draggable="false">Ветки и режимы</summary>
       <div class="branches-row" id="branches-container" aria-label="Ветки чата"></div>
 
       <div class="branches-row" id="ai-mode-pills">
-        <button type="button" class="branch-pill mode-chip spring-btn active" data-aimode="chat" onclick="setActiveAiMode('chat')">💬 Наоя</button>
-        <button type="button" class="branch-pill mode-chip spring-btn" onclick="openSeasonModal()">⚔️ <span id="season-pill-title">Сезон</span></button>
-        <button type="button" class="branch-pill mode-chip spring-btn" data-aimode="image" onclick="setActiveAiMode('image')">🎨 Генератор</button>
-        <button type="button" class="branch-pill mode-chip spring-btn" data-aimode="vision" onclick="setActiveAiMode('vision')">👁️ Разбор</button>
-        <button type="button" class="branch-pill mode-chip spring-btn" onclick="openFileBuilderModal()">📄 Создать файл</button>
-        <button type="button" class="branch-pill mode-chip spring-btn" onclick="openWrappedPresentation()">✨ Итоги</button>
+        <button type="button" class="branch-pill mode-chip spring-btn active" data-aimode="chat" onclick="setActiveAiMode('chat')"><img class="ui-art" src="assets/journal/chat.webp" alt="" draggable="false">Наоя</button>
+        <button type="button" class="branch-pill mode-chip spring-btn" onclick="openSeasonModal()"><img class="ui-art" src="assets/journal/season.webp" alt="" draggable="false"><span id="season-pill-title">Сезон</span></button>
+        <button type="button" class="branch-pill mode-chip spring-btn" data-aimode="image" onclick="setActiveAiMode('image')"><img class="ui-art" src="assets/journal/palette.webp" alt="" draggable="false">Генератор</button>
+        <button type="button" class="branch-pill mode-chip spring-btn" data-aimode="vision" onclick="setActiveAiMode('vision')"><img class="ui-art" src="assets/journal/vision.webp" alt="" draggable="false">Разбор</button>
+        <button type="button" class="branch-pill mode-chip spring-btn" onclick="openFileBuilderModal()"><img class="ui-art" src="assets/journal/document.webp" alt="" draggable="false">Создать файл</button>
+        <button type="button" class="branch-pill mode-chip spring-btn" onclick="openWrappedPresentation()"><img class="ui-art" src="assets/journal/star.webp" alt="" draggable="false">Итоги</button>
       </div>
 
       <div class="stats-strip">
@@ -652,14 +640,16 @@
         <span>Ост. <strong id="stat-budget-left">0</strong> ₽</span>
       </div>
 
+      </details>
+
       <div id="live-timer-bar" class="live-widget-bar">
-        <span>⏱️</span>
+        <img class="ui-art" src="assets/journal/timer.webp" alt="" draggable="false">
         <span id="live-timer-title" class="live-widget-title">Таймер: 00:00</span>
         <button type="button" class="regen-link" style="color:inherit;" onclick="stopActiveTimer()">Стоп ✕</button>
       </div>
 
       <div id="mini-player-bar" class="live-widget-bar">
-        <span>🎵</span>
+        <img class="ui-art" src="assets/journal/music.webp" alt="" draggable="false">
         <span id="mini-player-title" class="live-widget-title">Трек</span>
         <button type="button" class="regen-link" style="color:inherit;" onclick="togglePlayPauseMini()" id="mini-play-btn">Пауза</button>
         <button type="button" class="regen-link" style="color:inherit;" onclick="stopMiniPlayer()">✕</button>
@@ -679,7 +669,7 @@
         </div>
 
         <div id="edit-mode-bar" class="edit-mode-bar">
-          <span>✏️ Редактирование (ветка перепишется с этого места)</span>
+          <span><img class="ui-art" src="assets/journal/pencil.webp" alt="" draggable="false">Редактирование (ветка перепишется с этого места)</span>
           <button type="button" class="regen-link" style="color:inherit;" onclick="cancelEditMessage()">Отмена ✕</button>
         </div>
 
@@ -689,7 +679,7 @@
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="voice-dot"></span>
             <strong id="voice-timer-lbl">0:00</strong>
-            <span id="voice-hint-lbl">⬆️ Свайп вверх — закрепить 🔒</span>
+            <span><img class="ui-art" src="assets/journal/lock.webp" alt="" draggable="false"><span id="voice-hint-lbl">Свайп вверх — закрепить</span></span>
           </div>
           <button type="button" class="regen-link" style="color:var(--err-bg);" onclick="cancelVoiceRecording()">Отмена ✕</button>
         </div>
@@ -700,24 +690,18 @@
             <input type="file" id="photo-file-input" accept="image/*" style="display:none" onchange="handlePhotoSelected(event)" />
             <input type="file" id="doc-file-input" accept=".txt,.md,.json,.csv,.js,.py,.html,.xml,.log,.pdf,.doc,.docx,.rtf,.ini,.yaml,.yml,text/*" style="display:none" onchange="handleDocSelected(event)" />
 
-            <button type="button" class="composer-tool-btn spring-btn" onclick="document.getElementById('photo-file-input').click()" title="Прикрепить фото">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            </button>
+            <button type="button" class="composer-tool-btn spring-btn" onclick="document.getElementById('photo-file-input').click()" title="Прикрепить фото" aria-label="Прикрепить фото"><img class="ui-art control-art" src="assets/journal/photo.webp" alt="" draggable="false"></button>
 
-            <button type="button" class="composer-tool-btn spring-btn" onclick="document.getElementById('doc-file-input').click()" title="Прикрепить файл">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            </button>
+            <button type="button" class="composer-tool-btn paperclip-btn" onclick="document.getElementById('doc-file-input').click()" title="Прикрепить файл" aria-label="Прикрепить файл"><img class="clip-paper" src="assets/journal/clip-paper.webp" alt="" draggable="false"><img class="clip-art" src="assets/journal/clip.webp" alt="" draggable="false"></button>
 
-            <button type="button" id="sticker-picker-toggle" class="composer-tool-btn spring-btn" onclick="toggleStickerPicker()" title="Стикеры" aria-label="Стикеры" aria-controls="sticker-picker" aria-expanded="false">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M14 20v-4a2 2 0 0 1 2-2h4M7 12c.5 2 3.5 2 4 0M7 8h1m4 0h1"/></svg>
-            </button>
+            <button type="button" id="sticker-picker-toggle" class="composer-tool-btn spring-btn" onclick="toggleStickerPicker()" title="Стикеры" aria-label="Стикеры" aria-controls="sticker-picker" aria-expanded="false"><img class="ui-art control-art" src="assets/journal/sticker.webp" alt="" draggable="false"></button>
 
             <textarea
               id="chat-input"
               class="composer-textarea"
               rows="1"
               enterkeyhint="enter"
-              placeholder="Сообщение…"
+              placeholder="Написать Наое…"
               aria-label="Сообщение Наое"
               oninput="onUserTypingInput(this)"
             ></textarea>
@@ -729,8 +713,8 @@
             </button>
 
             <button type="button" id="main-action-btn" class="send-btn spring-btn" title="Отправить / Удерживать для голоса">
-              <svg id="icon-send-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-              <svg id="icon-mic-svg" style="display:none;" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+              <img id="icon-send-art" class="main-action-art" src="assets/journal/send.webp" alt="" draggable="false">
+              <img id="icon-mic-art" class="main-action-art" src="assets/journal/mic.webp" alt="" draggable="false" style="display:none">
             </button>
           </div>
         </div>
@@ -754,22 +738,22 @@
               </div>
               <div>
                 <div class="progress-row">
-                  <div class="progress-label"><span>Сытость</span><span id="bar-satiety-lbl">75%</span></div>
+                  <div class="progress-label"><span>Сытость</span><img class="section-art" src="assets/journal/food.webp" alt="" draggable="false"><span id="bar-satiety-lbl">75%</span></div>
                   <div class="progress-track"><div id="bar-satiety-fill" class="progress-fill" style="width:75%"></div></div>
                 </div>
                 <div class="progress-row">
-                  <div class="progress-label"><span>Вайб</span><span id="bar-vibe-lbl">70%</span></div>
+                  <div class="progress-label"><span>Вайб</span><img class="section-art" src="assets/journal/spark.webp" alt="" draggable="false"><span id="bar-vibe-lbl">70%</span></div>
                   <div class="progress-track"><div id="bar-vibe-fill" class="progress-fill" style="width:70%"></div></div>
                 </div>
                 <div class="progress-row">
-                  <div class="progress-label"><span>Синхронизация</span><span id="bar-sync-lbl">15%</span></div>
+                  <div class="progress-label"><span>Синхронизация</span><img class="section-art" src="assets/journal/sync.webp" alt="" draggable="false"><span id="bar-sync-lbl">15%</span></div>
                   <div class="progress-track"><div id="bar-sync-fill" class="progress-fill" style="width:15%"></div></div>
                 </div>
                 <div class="action-grid" style="margin-top:6px;">
-                  <button type="button" class="soft-btn dark spring-btn" onclick="openFeedDialog()">🍽️ Еда</button>
-                  <button type="button" class="soft-btn spring-btn" onclick="interactHero('pet')">✋ Погладить</button>
-                  <button type="button" class="soft-btn spring-btn" onclick="interactHero('coffee')">☕ Кофе</button>
-                  <button type="button" class="soft-btn spring-btn" onclick="interactHero('poke')">⚡ Тыкнуть</button>
+                  <button type="button" class="soft-btn dark spring-btn" onclick="openFeedDialog()"><img class="ui-art" src="assets/journal/food.webp" alt="" draggable="false">Еда</button>
+                  <button type="button" class="soft-btn spring-btn" onclick="interactHero('pet')"><img class="ui-art" src="assets/journal/hand.webp" alt="" draggable="false">Погладить</button>
+                  <button type="button" class="soft-btn spring-btn" onclick="interactHero('coffee')"><img class="ui-art" src="assets/journal/coffee.webp" alt="" draggable="false">Кофе</button>
+                  <button type="button" class="soft-btn spring-btn" onclick="interactHero('poke')"><img class="ui-art" src="assets/journal/lightning.webp" alt="" draggable="false">Тыкнуть</button>
                 </div>
               </div>
             </div>
@@ -777,7 +761,7 @@
 
           <div class="editorial-block sand">
             <div class="editorial-heading">
-              <span>Что он знает о тебе</span>
+              <span><img class="section-art" src="assets/journal/archive.webp" alt="" draggable="false">Что он знает о тебе</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="addMemoryFactManual()">+ Запись</button>
             </div>
             <input type="text" id="mem-search" class="text-input" placeholder="Поиск по памяти..." style="margin-bottom:6px;" oninput="renderTransparentMemoryAndPlans()" />
@@ -786,7 +770,7 @@
 
           <div class="editorial-block cream">
             <div class="editorial-heading">
-              <span>Сохранённые планы</span>
+              <span><img class="section-art" src="assets/journal/bookmark.webp" alt="" draggable="false">Сохранённые планы</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="switchTab('calendar')">В календарь →</button>
             </div>
             <div id="saved-plans-overview"></div>
@@ -794,7 +778,7 @@
 
           <div class="editorial-block">
             <div class="editorial-heading">
-              <span>Мои профили и ссылки</span>
+              <span><img class="section-art" src="assets/journal/link.webp" alt="" draggable="false">Мои профили и ссылки</span>
               <button type="button" class="soft-btn sand spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="addProfileLinkDialog()">+ Ссылка</button>
             </div>
             <div id="profile-links-list"></div>
@@ -802,7 +786,7 @@
 
           <div class="editorial-block cream">
             <div class="editorial-heading">
-              <span>Будильники Samsung</span>
+              <span><img class="section-art" src="assets/journal/alarm.webp" alt="" draggable="false">Будильники Samsung</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="promptNewSamsungAlarm()">+ Будильник</button>
             </div>
             <div id="alarms-list"></div>
@@ -816,7 +800,7 @@
           <div class="editorial-block cream">
             <div class="cal-header-nav">
               <button type="button" class="icon-btn spring-btn" style="width:32px; height:32px;" onclick="shiftCalendarMonth(-1)">‹</button>
-              <span id="cal-month-label" class="cal-month-title">Ноябрь 2026</span>
+              <span class="cal-month-title"><img class="ui-art" src="assets/journal/calendar.webp" alt="" draggable="false"><span id="cal-month-label">Ноябрь 2026</span></span>
               <button type="button" class="icon-btn spring-btn" style="width:32px; height:32px;" onclick="shiftCalendarMonth(1)">›</button>
             </div>
 
@@ -826,14 +810,14 @@
             <div id="cal-grid" class="cal-grid"></div>
 
             <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="soft-btn cycle-btn spring-btn" style="flex:1;" onclick="toggleCycleOnSelected()">🩸 Цикл (<span id="cal-sel-count">0</span>)</button>
+              <button type="button" class="soft-btn cycle-btn spring-btn" style="flex:1;" onclick="toggleCycleOnSelected()"><img class="ui-art" src="assets/journal/cycle.webp" alt="" draggable="false">Цикл (<span id="cal-sel-count">0</span>)</button>
               <button type="button" class="soft-btn dark spring-btn" onclick="clearSelectedDates()">Снять выбор</button>
             </div>
           </div>
 
           <div class="editorial-block sand">
             <div class="editorial-heading">
-              <span id="selected-day-title">День: сегодня</span>
+              <span id="selected-day-title"><img class="section-art" src="assets/journal/event.webp" alt="" draggable="false">День: сегодня</span>
               <span class="editorial-sub-tag" id="cycle-forecast-badge"></span>
             </div>
             <div class="form-row">
@@ -846,7 +830,7 @@
           </div>
 
           <div class="editorial-block">
-            <div class="editorial-heading"><span>Все записи календаря</span></div>
+            <div class="editorial-heading"><span><img class="section-art" src="assets/journal/events.webp" alt="" draggable="false">Все записи календаря</span></div>
             <div id="cal-list"></div>
           </div>
         </div>
@@ -857,7 +841,7 @@
         <div class="scroll-section">
           <div class="editorial-block">
             <div class="editorial-heading">
-              <span>Бюджет и траты</span>
+              <span><img class="section-art" src="assets/journal/receipt.webp" alt="" draggable="false">Бюджет и траты</span>
               <button type="button" class="soft-btn sand spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="openFinanceManageModal()">Управление</button>
             </div>
 
@@ -878,7 +862,16 @@
 
             <div class="fin-add">
               <div class="fin-amount-row"><input type="number" id="exp-rub" class="text-input fin-amount" placeholder="Сумма, ₽" inputmode="numeric" /><input type="date" id="exp-date" class="text-input fin-date" /></div>
-              <div class="fin-cat-pills"><button type="button" class="fin-cat-pill on" data-cat="Еда" onclick="pickFinCat('Еда')">🍜 Еда</button><button type="button" class="fin-cat-pill" data-cat="Кофе" onclick="pickFinCat('Кофе')">☕ Кофе</button><button type="button" class="fin-cat-pill" data-cat="Уход" onclick="pickFinCat('Уход')">💄 Уход</button><button type="button" class="fin-cat-pill" data-cat="Такси" onclick="pickFinCat('Такси')">🚕 Такси</button><button type="button" class="fin-cat-pill" data-cat="Игры" onclick="pickFinCat('Игры')">🎮 Игры</button><button type="button" class="fin-cat-pill" data-cat="Одежда" onclick="pickFinCat('Одежда')">👗 Одежда</button><button type="button" class="fin-cat-pill" data-cat="Дом" onclick="pickFinCat('Дом')">🏠 Дом</button><button type="button" class="fin-cat-pill" data-cat="Другое" onclick="pickFinCat('Другое')">✨ Другое</button></div>
+              <div class="fin-cat-pills">
+                <button type="button" class="fin-cat-pill on" data-cat="Еда" onclick="pickFinCat('Еда')"><img class="ui-art" src="assets/journal/food.webp" alt="" draggable="false">Еда</button>
+                <button type="button" class="fin-cat-pill" data-cat="Кофе" onclick="pickFinCat('Кофе')"><img class="ui-art" src="assets/journal/coffee.webp" alt="" draggable="false">Кофе</button>
+                <button type="button" class="fin-cat-pill" data-cat="Уход" onclick="pickFinCat('Уход')"><img class="ui-art" src="assets/journal/care.webp" alt="" draggable="false">Уход</button>
+                <button type="button" class="fin-cat-pill" data-cat="Такси" onclick="pickFinCat('Такси')"><img class="ui-art" src="assets/journal/taxi.webp" alt="" draggable="false">Такси</button>
+                <button type="button" class="fin-cat-pill" data-cat="Игры" onclick="pickFinCat('Игры')"><img class="ui-art" src="assets/journal/games.webp" alt="" draggable="false">Игры</button>
+                <button type="button" class="fin-cat-pill" data-cat="Одежда" onclick="pickFinCat('Одежда')"><img class="ui-art" src="assets/journal/clothes.webp" alt="" draggable="false">Одежда</button>
+                <button type="button" class="fin-cat-pill" data-cat="Дом" onclick="pickFinCat('Дом')"><img class="ui-art" src="assets/journal/house.webp" alt="" draggable="false">Дом</button>
+                <button type="button" class="fin-cat-pill" data-cat="Другое" onclick="pickFinCat('Другое')"><img class="ui-art" src="assets/journal/spark.webp" alt="" draggable="false">Другое</button>
+              </div>
               <div class="form-row" style="margin-bottom:0;"><input type="text" id="exp-name" class="text-input" placeholder="На что (необязательно)" style="flex:1;" /><button type="button" class="soft-btn sand spring-btn" onclick="addExpenseItem()">Добавить</button></div>
             </div>
             <div id="expense-list"></div>
@@ -886,7 +879,7 @@
 
           <div class="editorial-block cream">
             <div class="editorial-heading">
-              <span>Копилка: <span id="goal-title-lbl">Хотелка</span></span>
+              <span><img class="section-art" src="assets/journal/savings.webp" alt="" draggable="false">Копилка: <span id="goal-title-lbl">Хотелка</span></span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="editSavingsGoal()">Настроить</button>
             </div>
             <div class="progress-row" style="margin-bottom:8px;">
@@ -901,7 +894,7 @@
 
           <div class="editorial-block sand">
             <div class="editorial-heading">
-              <span>Питание и шаги</span>
+              <span><img class="section-art" src="assets/journal/steps.webp" alt="" draggable="false">Питание и шаги</span>
               <span class="editorial-sub-tag" id="tracker-kcal-total">0 ккал</span>
             </div>
             <div class="form-row">
@@ -923,7 +916,7 @@
         <div class="scroll-section">
           <div class="editorial-block cream">
             <div class="editorial-heading">
-              <span>Генератор файлов</span>
+              <span><img class="section-art" src="assets/journal/document.webp" alt="" draggable="false">Генератор файлов</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="openFileBuilderModal()">Собрать файл</button>
             </div>
 
@@ -931,7 +924,7 @@
 
           <div class="editorial-block cream">
             <div class="editorial-heading">
-              <span>Стикерпак</span>
+              <span><img class="section-art" src="assets/journal/sticker.webp" alt="" draggable="false">Стикерпак</span>
               <button type="button" class="soft-btn dark spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="document.getElementById('sticker-file-input').click()">+ Стикер</button>
             </div>
             <input type="file" id="sticker-file-input" accept="image/*" style="display:none" onchange="handleStickerUpload(event)" />
@@ -939,12 +932,12 @@
           </div>
 
           <div class="editorial-block">
-            <div class="editorial-heading"><span>Личный блокнот</span></div>
+            <div class="editorial-heading"><span><img class="section-art" src="assets/journal/notebook.webp" alt="" draggable="false">Личный блокнот</span></div>
             <textarea id="scratchpad-area" class="area-input" placeholder="Заметки..." oninput="saveScratchpad()"></textarea>
           </div>
 
           <details class="editorial-block media-music">
-            <summary>Локальные треки</summary>
+            <summary><img class="section-art" src="assets/journal/playlist.webp" alt="" draggable="false">Локальные треки</summary>
             <div style="margin:8px 0;">
               <button type="button" class="soft-btn sand spring-btn" style="padding:4px 10px; font-size:11px; font-family:var(--font-ui);" onclick="document.getElementById('audio-file-input').click()">+ Треки</button>
             </div>
@@ -983,8 +976,8 @@
         </div>
         <textarea id="fb-content" class="area-input" rows="6" placeholder="Содержимое файла..."></textarea>
         <div style="display:flex; gap:8px;">
-          <button type="button" class="soft-btn sand spring-btn" style="flex:1;" onclick="downloadCustomBuiltFile()">⬇️ Скачать на телефон</button>
-          <button type="button" class="soft-btn spring-btn" style="flex:1;" onclick="askNaoyaGenerateFile()">✨ Попросить Наою</button>
+          <button type="button" class="soft-btn sand spring-btn" style="flex:1;" onclick="downloadCustomBuiltFile()"><img class="ui-art" src="assets/journal/download.webp" alt="" draggable="false">Скачать на телефон</button>
+          <button type="button" class="soft-btn spring-btn" style="flex:1;" onclick="askNaoyaGenerateFile()"><img class="ui-art" src="assets/journal/spark.webp" alt="" draggable="false">Попросить Наою</button>
         </div>
       </div>
     </div>
@@ -1042,7 +1035,7 @@
       <div class="modal-body" style="flex:1; display:flex; flex-direction:column; gap:8px;">
         <div class="editorial-block cream" style="padding:10px; flex-shrink:0;">
           <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:800; margin-bottom:4px;">
-            <span>👹 <span id="season-boss-name">Босс</span></span>
+            <span><img class="ui-art" src="assets/journal/boss.webp" alt="" draggable="false"><span id="season-boss-name">Босс</span></span>
             <span id="season-boss-hp-lbl">HP: 100%</span>
           </div>
           <div class="progress-track" style="margin-bottom:8px;"><div id="season-boss-hp-bar" class="progress-fill" style="width:100%;"></div></div>
@@ -1086,10 +1079,10 @@
           <div id="dos-memory-preview" style="margin-top:4px;"></div>
         </div>
         <div class="action-grid">
-          <button type="button" class="soft-btn sand spring-btn" onclick="closeModal('modal-dossier'); openFeedDialog();">🍽️ Покормить</button>
-          <button type="button" class="soft-btn spring-btn" onclick="closeModal('modal-dossier'); sendMorningBriefingNow();">☀️ Сводка дня</button>
-          <button type="button" class="soft-btn spring-btn" onclick="closeModal('modal-dossier'); switchTab('naoya');">🧠 Вся память</button>
-          <button type="button" class="soft-btn spring-btn" onclick="closeModal('modal-dossier'); openSettings();">⚙️ Настройки</button>
+          <button type="button" class="soft-btn sand spring-btn" onclick="closeModal('modal-dossier'); openFeedDialog();"><img class="ui-art" src="assets/journal/food.webp" alt="" draggable="false">Покормить</button>
+          <button type="button" class="soft-btn spring-btn" onclick="closeModal('modal-dossier'); sendMorningBriefingNow();"><img class="ui-art" src="assets/journal/sunrise.webp" alt="" draggable="false">Сводка дня</button>
+          <button type="button" class="soft-btn spring-btn" onclick="closeModal('modal-dossier'); switchTab('naoya');"><img class="ui-art" src="assets/journal/archive.webp" alt="" draggable="false">Вся память</button>
+          <button type="button" class="soft-btn spring-btn" onclick="closeModal('modal-dossier'); openSettings();"><img class="ui-art" src="assets/journal/settings.webp" alt="" draggable="false">Настройки</button>
         </div>
       </div>
     </div>
@@ -1143,7 +1136,7 @@
               <div style="font-weight:700; font-size:13px; margin-bottom:2px;">Портрет в шапке и чате</div>
               <div style="font-size:11px; opacity:0.75; margin-bottom:6px;">Квадратное фото или арт лица</div>
               <input type="file" id="cfg-avatar-file" accept="image/*" style="display:none" onchange="handleAvatarUpload(event)" />
-              <button type="button" class="soft-btn dark spring-btn" style="padding:6px 12px; font-size:12px;" onclick="document.getElementById('cfg-avatar-file').click()">🖼️ Загрузить аватарку</button>
+              <button type="button" class="soft-btn dark spring-btn" style="padding:6px 12px; font-size:12px;" onclick="document.getElementById('cfg-avatar-file').click()"><img class="ui-art" src="assets/journal/photo.webp" alt="" draggable="false">Загрузить аватарку</button>
             </div>
           </div>
 
@@ -1182,7 +1175,7 @@
           </div>
           <input type="file" id="wallpaper-file-input" accept="image/*" style="display:none" onchange="handleWallpaperUpload(event)" />
           <div style="display:flex; gap:7px;">
-            <button type="button" class="soft-btn dark spring-btn" style="flex:1; font-size:12px;" onclick="document.getElementById('wallpaper-file-input').click()">🖼️ Обои из галереи</button>
+            <button type="button" class="soft-btn dark spring-btn" style="flex:1; font-size:12px;" onclick="document.getElementById('wallpaper-file-input').click()"><img class="ui-art" src="assets/journal/photo.webp" alt="" draggable="false">Обои из галереи</button>
             <button type="button" class="soft-btn spring-btn" style="font-size:12px; padding:8px 12px;" onclick="clearWallpaper()">Сброс</button>
           </div>
         </div>
@@ -1193,11 +1186,11 @@
             <span>Анимации и эффекты экрана</span>
           </div>
           <label class="toggle-row"><span>Общий выключатель всех анимаций</span><input type="checkbox" id="cfg-fx-master" /></label>
-          <label class="toggle-row"><span>✨ Мерцающие звёздочки</span><input type="checkbox" id="cfg-fx-stars" /></label>
-          <label class="toggle-row"><span>❤️ Сердечки и искорки эмоций</span><input type="checkbox" id="cfg-fx-hearts" /></label>
-          <label class="toggle-row"><span>❄️ Снежинки</span><input type="checkbox" id="cfg-fx-snow" /></label>
-          <label class="toggle-row"><span>🌧️ Капли дождя</span><input type="checkbox" id="cfg-fx-rain" /></label>
-          <label class="toggle-row" style="padding-bottom:0;"><span>📄 Зернистая текстура бумаги</span><input type="checkbox" id="cfg-fx-grain" /></label>
+          <label class="toggle-row"><span><img class="ui-art" src="assets/journal/star.webp" alt="" draggable="false">Мерцающие звёздочки</span><input type="checkbox" id="cfg-fx-stars" /></label>
+          <label class="toggle-row"><span><img class="ui-art" src="assets/journal/heart.webp" alt="" draggable="false">Сердечки и искорки эмоций</span><input type="checkbox" id="cfg-fx-hearts" /></label>
+          <label class="toggle-row"><span><img class="ui-art" src="assets/journal/snow.webp" alt="" draggable="false">Снежинки</span><input type="checkbox" id="cfg-fx-snow" /></label>
+          <label class="toggle-row"><span><img class="ui-art" src="assets/journal/rain.webp" alt="" draggable="false">Капли дождя</span><input type="checkbox" id="cfg-fx-rain" /></label>
+          <label class="toggle-row" style="padding-bottom:0;"><span><img class="ui-art" src="assets/journal/grain.webp" alt="" draggable="false">Зернистая текстура бумаги</span><input type="checkbox" id="cfg-fx-grain" /></label>
         </div>
 
         <!-- 4. ИМЯ И СИСТЕМНЫЙ ПРОМПТ -->
@@ -1222,15 +1215,15 @@
           <label class="toggle-row"><span>Чтение ссылок и поиск отзывов в вебе</span><input type="checkbox" id="cfg-web-links" /></label>
           <label class="toggle-row"><span>Утренний отчёт в 07:00 с советами по одежде</span><input type="checkbox" id="cfg-morning-7am" /></label>
           <label class="toggle-row"><span>Пуш-уведомления Android</span><input type="checkbox" id="cfg-push-enabled" onchange="requestNativePushPermission(this)" /></label>
-          <button type="button" class="soft-btn dark spring-btn" style="width:100%; margin-top:6px; font-size:12px;" onclick="testNativeNotification()">🔔 Проверить уведомление сейчас</button>
-          <button type="button" class="soft-btn spring-btn" style="width:100%; margin-top:6px; font-size:12px;" onclick="openExactAlarmSettings()">⏰ Разрешить точные напоминания (Android)</button>
+          <button type="button" class="soft-btn dark spring-btn" style="width:100%; margin-top:6px; font-size:12px;" onclick="testNativeNotification()"><img class="ui-art" src="assets/journal/bell.webp" alt="" draggable="false">Проверить уведомление сейчас</button>
+          <button type="button" class="soft-btn spring-btn" style="width:100%; margin-top:6px; font-size:12px;" onclick="openExactAlarmSettings()"><img class="ui-art" src="assets/journal/alarm.webp" alt="" draggable="false">Разрешить точные напоминания (Android)</button>
           <div id="notif-diag" style="font-size:11.5px; opacity:0.8; margin-top:6px; line-height:1.4;"></div>
         </div>
 
         <!-- 6. OPENROUTER API И МОДЕЛИ -->
         <div class="editorial-block cream">
           <div class="settings-section-title">
-            <span>OpenRouter API и нейросети</span>
+            <span><img class="section-art" src="assets/journal/chip.webp" alt="" draggable="false">OpenRouter API и нейросети</span>
           </div>
           <label class="field-label" style="color:var(--text-on-surface); opacity:0.75;">API Key</label>
           <input type="password" id="cfg-or-key" class="text-input" placeholder="sk-or-v1-..." style="margin-bottom:8px;" />
@@ -1253,7 +1246,7 @@
         <!-- 7. ОБЛАКО SUPABASE -->
         <div class="editorial-block">
           <div class="settings-section-title">
-            <span>Синхронизация Supabase</span>
+            <span><img class="section-art" src="assets/journal/cloud.webp" alt="" draggable="false">Синхронизация Supabase</span>
           </div>
           <label class="field-label">Supabase Project URL</label>
           <input type="text" id="cfg-sb-url" class="text-input" placeholder="https://xxxx.supabase.co" style="margin-bottom:8px;" />
@@ -1266,9 +1259,9 @@
         <div style="display:flex; flex-direction:column; gap:8px; padding-bottom:6px;">
           <button type="button" class="soft-btn sand spring-btn" style="width:100%; padding:11px; font-size:13.5px;" onclick="saveSettings()">✓ Сохранить все настройки</button>
           <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
-            <button type="button" class="soft-btn spring-btn" style="font-size:11.5px; padding:8px 6px;" onclick="exportBackupJson()">⬇️ Бэкап</button>
-            <button type="button" class="soft-btn spring-btn" style="font-size:11.5px; padding:8px 6px;" onclick="document.getElementById('import-backup-input').click()">⬆️ Загрузить</button>
-            <button type="button" class="soft-btn spring-btn" style="font-size:11.5px; padding:8px 6px; color:var(--err-bg);" onclick="resetCurrentBranch()">🗑️ Очистить</button>
+            <button type="button" class="soft-btn spring-btn" style="font-size:11.5px; padding:8px 6px;" onclick="exportBackupJson()"><img class="ui-art" src="assets/journal/download.webp" alt="" draggable="false">Бэкап</button>
+            <button type="button" class="soft-btn spring-btn" style="font-size:11.5px; padding:8px 6px;" onclick="document.getElementById('import-backup-input').click()"><img class="ui-art" src="assets/journal/upload.webp" alt="" draggable="false">Загрузить</button>
+            <button type="button" class="soft-btn spring-btn" style="font-size:11.5px; padding:8px 6px; color:var(--err-bg);" onclick="resetCurrentBranch()"><img class="ui-art" src="assets/journal/trash.webp" alt="" draggable="false">Очистить</button>
           </div>
           <input type="file" id="import-backup-input" accept=".json" style="display:none" onchange="importBackupJson(event)" />
         </div>
@@ -1303,7 +1296,7 @@ alter table public.naoya_state disable row level security;</div>
   <div id="toast" class="toast-banner"></div>
 
   <script>
-    const DEFAULT_PORTRAIT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(`
+    const LEGACY_PORTRAIT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
         <rect width="200" height="200" fill="#E2D8CC"/>
         <circle cx="100" cy="100" r="82" fill="#B59B79" opacity="0.35"/>
@@ -1345,11 +1338,16 @@ alter table public.naoya_state disable row level security;</div>
 8. ПОДТВЕРЖДАЙ ДЕЙСТВИЯ одной короткой фразой с конкретикой (дата, сумма, время). Если не уверен в дате или сумме — один уточняющий вопрос вместо выдумки.
 9. Если действие не удалось или такой функции нет — скажи честно, без драмы.`;
 
+    const DEFAULT_PORTRAIT_AVATAR = 'assets/journal/portrait.webp';
+    const getPortrait = avatar => avatar && avatar !== LEGACY_PORTRAIT_AVATAR ? avatar : DEFAULT_PORTRAIT_AVATAR;
+    const journalIcon = (name, className = 'ui-art') =>
+      `<img class="${className}" src="assets/journal/${name}.webp" alt="" decoding="async" draggable="false">`;
+
     const DEFAULT_TABS = [
       { id: 'chat', label: 'Чат', icon: 'chat' },
-      { id: 'naoya', label: 'Наоя', icon: 'user' },
-      { id: 'calendar', label: 'Календарь', icon: 'cal' },
-      { id: 'tracker', label: 'Финансы', icon: 'chart' },
+      { id: 'naoya', label: 'Наоя', icon: 'naoya' },
+      { id: 'calendar', label: 'Календарь', icon: 'calendar' },
+      { id: 'tracker', label: 'Финансы', icon: 'finance' },
       { id: 'media', label: 'Медиа', icon: 'media' }
     ];
 
@@ -1609,7 +1607,7 @@ alter table public.naoya_state disable row level security;</div>
 
     // ====================== ПАМЯТЬ v2: хранится ВСЁ, в запрос идёт самое уместное ======================
     const MEMORY_CATS = ['Игры', 'Аниме и кино', 'Еда', 'Музыка', 'Учёба', 'Дом и быт', 'Планы', 'Люди', 'Самочувствие', 'Деньги', 'Другое'];
-    const MEMORY_ICONS = { 'Игры': '🎮', 'Аниме и кино': '🎬', 'Фильмы': '🎬', 'Еда': '🍜', 'Музыка': '🎵', 'Учёба': '📚', 'Дом и быт': '🏠', 'Планы': '📅', 'Люди': '👥', 'Самочувствие': '🌿', 'Деньги': '💸', 'Обещание': '🤝', 'Вкусы': '⭐', 'Факт': '📝', 'Другое': '✨' };
+    const MEMORY_ICONS = { 'Игры': 'games', 'Аниме и кино': 'cinema', 'Фильмы': 'cinema', 'Еда': 'food', 'Музыка': 'music', 'Учёба': 'books', 'Дом и быт': 'house', 'Планы': 'calendar', 'Люди': 'people', 'Самочувствие': 'wellness', 'Деньги': 'coins', 'Обещание': 'promise', 'Вкусы': 'star', 'Факт': 'fact', 'Другое': 'spark' };
     const MEMORY_TRIGGERS = {
       'Игры': ['игр', 'поигра', 'гейм', 'стим', 'steam', 'майнкрафт', 'minecraft', 'прохожд', 'консол'],
       'Аниме и кино': ['аниме', 'фильм', 'кино', 'сериал', 'манг', 'мульт', 'посмотр', 'смотре'],
@@ -1625,7 +1623,7 @@ alter table public.naoya_state disable row level security;</div>
     function memStems(text) {
       return new Set(String(text || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length >= 4).map(w => w.slice(0, 5)));
     }
-    function memCatIcon(c) { return MEMORY_ICONS[c] || '📝'; }
+    function memCatIcon(c) { return journalIcon(Object.prototype.hasOwnProperty.call(MEMORY_ICONS, c) ? MEMORY_ICONS[c] : 'fact'); }
     function memAgeLabel(dateStr, nowMs) {
       const t = Date.parse(dateStr); if (isNaN(t)) return 'давно';
       const d = Math.floor(((nowMs || Date.now()) - t) / 86400000);
@@ -1980,8 +1978,10 @@ alter table public.naoya_state disable row level security;</div>
     }
 
     function renderHeaderAndStats() {
-      const av = state.char.avatar || DEFAULT_PORTRAIT_AVATAR;
-      document.getElementById('header-avatar').src = av;
+      const av = getPortrait(state.char.avatar);
+      const headerAvatar = document.getElementById('header-avatar');
+      headerAvatar.src = av;
+      headerAvatar.parentElement.classList.toggle('custom-portrait', av !== DEFAULT_PORTRAIT_AVATAR);
       document.getElementById('header-name').textContent = state.char.name || 'Наоя';
       document.getElementById('header-emotion').textContent = state.char.emotion || 'ухмыляется';
 
@@ -2031,8 +2031,8 @@ alter table public.naoya_state disable row level security;</div>
       document.getElementById('season-pill-title').textContent = shortSeason;
 
       const pill = document.getElementById('cloud-status-btn');
-      if (cloudConnected) { pill.textContent = 'Облако ОК'; pill.className = 'cloud-pill ok'; }
-      else { pill.textContent = 'Облако ✕'; pill.className = 'cloud-pill err'; }
+      if (cloudConnected) { pill.querySelector('#cloud-status-label').textContent = 'Облако ОК'; pill.className = 'cloud-pill ok'; }
+      else { pill.querySelector('#cloud-status-label').textContent = 'Облако ✕'; pill.className = 'cloud-pill err'; }
 
       renderTransparentMemoryAndPlans();
       renderAlarmsList();
@@ -2058,7 +2058,7 @@ alter table public.naoya_state disable row level security;</div>
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'branch-pill spring-btn';
-      addBtn.textContent = '+ Ветка';
+      addBtn.innerHTML = journalIcon('branch') + '+ Ветка';
       addBtn.onclick = () => {
         const id = 'br_' + Date.now();
         state.branches.push({ id, title: 'Ветка ' + (state.branches.length + 1), revision: 1, messages: [] });
@@ -2074,7 +2074,7 @@ alter table public.naoya_state disable row level security;</div>
     function renderMessages() {
       const box = document.getElementById('chat-messages');
       const branch = getActiveBranch();
-      const av = state.char.avatar || DEFAULT_PORTRAIT_AVATAR;
+      const av = getPortrait(state.char.avatar);
       box.replaceChildren();
       if (!branch.messages.length) {
         const empty = document.createElement('p');
@@ -2107,13 +2107,14 @@ alter table public.naoya_state disable row level security;</div>
           if (msg.fileName) {
             const fb = document.createElement('div');
             fb.style.cssText = 'font-size:11.5px; font-weight:700; margin-bottom:4px; opacity:0.85;';
-            fb.textContent = '📎 ' + msg.fileName;
+            fb.innerHTML = journalIcon('clip');
+            fb.append(msg.fileName);
             bubble.appendChild(fb);
           }
           if (msg.hasWebLink) {
             const lb = document.createElement('div');
             lb.className = 'link-badge-in-msg';
-            lb.textContent = '🌐 Ссылка изучена';
+            lb.innerHTML = journalIcon('link') + 'Ссылка изучена';
             bubble.appendChild(lb);
           }
           const cleanTxt = cleanMessageText(msg.text || '');
@@ -2126,7 +2127,7 @@ alter table public.naoya_state disable row level security;</div>
             const gf = msg.generatedFile;
             const dlCard = document.createElement('div');
             dlCard.className = 'file-download-card';
-            dlCard.innerHTML = `<span>📄 <strong>${escapeHtml(gf.fullName)}</strong></span><button type="button" class="soft-btn sand spring-btn" style="padding:4px 9px; font-size:11px;">Скачать</button>`;
+            dlCard.innerHTML = `<span>${journalIcon('document')} <strong>${escapeHtml(gf.fullName)}</strong></span><button type="button" class="soft-btn sand spring-btn" style="padding:4px 9px; font-size:11px;">Скачать</button>`;
             dlCard.querySelector('button').onclick = () => triggerBrowserFileDownload(gf.name, gf.ext, gf.content);
             bubble.appendChild(dlCard);
           }
@@ -2877,14 +2878,17 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
     }
 
     // ====================== БЮДЖЕТ v2 • ЕДА ПО ДНЯМ • ЭФФЕКТЫ ======================
-    const EXPENSE_CATS = [['Еда', '🍜'], ['Кофе', '☕'], ['Уход', '💄'], ['Такси', '🚕'], ['Игры', '🎮'], ['Одежда', '👗'], ['Дом', '🏠'], ['Другое', '✨']];
+    const EXPENSE_CATS = [['Еда', 'food'], ['Кофе', 'coffee'], ['Уход', 'care'], ['Такси', 'taxi'], ['Игры', 'games'], ['Одежда', 'clothes'], ['Дом', 'house'], ['Другое', 'spark']];
     let finViewMonth = '', finPickedCat = 'Еда', editingExpenseId = null;
 
     function newId(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-    function catIcon(c) { const f = EXPENSE_CATS.find(x => x[0] === c); return f ? f[1] : '✨'; }
+    function catIcon(c) { const f = EXPENSE_CATS.find(x => x[0] === c); return journalIcon(f ? f[1] : 'spark'); }
     function fmtRub(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽'; }
     function monthKeyOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
-    function applyEffectsSetting() { document.body.classList.toggle('no-fx', state.config.effects === false); }
+    function applyEffectsSetting() {
+      document.body.classList.toggle('no-fx', state.config.effects === false);
+      document.body.classList.toggle('journal-motion-off', state.config.fx?.master === false);
+    }
 
     // Старые записи без даты/id получают их. Еда без даты в «сегодня» не попадает.
     function migrateFinance() {
@@ -3114,16 +3118,27 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
     function toggleSendOrMicMode() {
       isMicButtonMode = !isMicButtonMode;
       const angleBtn = document.getElementById('angle-toggle-btn'), mainBtn = document.getElementById('main-action-btn');
-      const sendSvg = document.getElementById('icon-send-svg'), micSvg = document.getElementById('icon-mic-svg');
+      const sendArt = document.getElementById('icon-send-art'), micArt = document.getElementById('icon-mic-art');
       angleBtn.classList.toggle('mic-active', isMicButtonMode); mainBtn.classList.toggle('mic-mode', isMicButtonMode);
-      if (isMicButtonMode) { sendSvg.style.display = 'none'; micSvg.style.display = 'block'; }
-      else { if (isVoiceLocked || isVoiceHolding) stopVoiceAndKeepText(); sendSvg.style.display = 'block'; micSvg.style.display = 'none'; }
+      if (isMicButtonMode) { sendArt.style.display = 'none'; micArt.style.display = 'block'; }
+      else { if (isVoiceLocked || isVoiceHolding) stopVoiceAndKeepText(); sendArt.style.display = 'block'; micArt.style.display = 'none'; }
     }
 
     function initTelegramVoiceControls() {
+      const clipButton = document.querySelector('.paperclip-btn');
+      clipButton.addEventListener('click', () => {
+        if (document.body.matches('.no-fx, .journal-motion-off') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const clip = clipButton.querySelector('.clip-art');
+        clip.getAnimations().forEach(animation => animation.cancel());
+        clip.animate([
+          { transform: 'translateY(0)' },
+          { transform: 'translateY(-5px) rotate(-8deg)', offset: 0.42 },
+          { transform: 'translateY(0)' }
+        ], { duration: 280, easing: 'ease-out' });
+      });
       const btn = document.getElementById('main-action-btn');
       const onStart = (y) => { if (!isMicButtonMode) return; if (isVoiceLocked) { stopVoiceAndKeepText(); return; } voiceStartY = y; isVoiceHolding = true; isVoiceLocked = false; btn.classList.add('recording-hold'); startContinuousSpeechRecognition(); };
-      const onMove = (y) => { if (!isVoiceHolding || isVoiceLocked) return; if (voiceStartY - y > 45) { isVoiceLocked = true; isVoiceHolding = false; btn.classList.remove('recording-hold'); btn.classList.add('recording-locked'); document.getElementById('voice-hint-lbl').textContent = '🔒 Закреплено'; } };
+      const onMove = (y) => { if (!isVoiceHolding || isVoiceLocked) return; if (voiceStartY - y > 45) { isVoiceLocked = true; isVoiceHolding = false; btn.classList.remove('recording-hold'); btn.classList.add('recording-locked'); document.getElementById('voice-hint-lbl').textContent = 'Закреплено'; } };
       const onEnd = () => { if (isMicButtonMode && isVoiceHolding && !isVoiceLocked) { isVoiceHolding = false; btn.classList.remove('recording-hold'); stopVoiceAndKeepText(); } };
       btn.addEventListener('touchstart', (e) => { if (isMicButtonMode) { e.preventDefault(); onStart(e.touches[0].clientY); } }, { passive: false });
       btn.addEventListener('touchmove', (e) => { if (isVoiceHolding && !isVoiceLocked) { e.preventDefault(); onMove(e.touches[0].clientY); } }, { passive: false });
@@ -3140,7 +3155,9 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       const input = document.getElementById('chat-input');
       voiceBaseInputText = input.value ? input.value.trim() + ' ' : ''; voiceFinalTranscript = ''; voiceSecondsElapsed = 0;
       const banner = document.getElementById('voice-recording-banner'), timerLbl = document.getElementById('voice-timer-lbl');
-      timerLbl.textContent = '0:00'; banner.classList.add('visible');
+      timerLbl.textContent = '0:00';
+      document.getElementById('voice-hint-lbl').textContent = 'Свайп вверх — закрепить';
+      banner.classList.add('visible');
       if (voiceTimerInterval) clearInterval(voiceTimerInterval);
       voiceTimerInterval = setInterval(() => { voiceSecondsElapsed++; timerLbl.textContent = `${Math.floor(voiceSecondsElapsed / 60)}:${String(voiceSecondsElapsed % 60).padStart(2, '0')}`; }, 1000);
       const launchRec = () => {
@@ -3169,7 +3186,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       if (isMicButtonMode) {
         isMicButtonMode = false; document.getElementById('angle-toggle-btn').classList.remove('mic-active');
         document.getElementById('main-action-btn').classList.remove('mic-mode');
-        document.getElementById('icon-send-svg').style.display = 'block'; document.getElementById('icon-mic-svg').style.display = 'none';
+        document.getElementById('icon-send-art').style.display = 'block'; document.getElementById('icon-mic-art').style.display = 'none';
       }
     }
 
@@ -3182,7 +3199,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       const bar = document.getElementById('attachments-bar'); bar.innerHTML = '';
       if (!pendingPhotoBase64 && !pendingDocFile) { bar.classList.remove('visible'); return; }
       if (pendingPhotoBase64) bar.innerHTML += `<div class="attach-chip"><img src="${pendingPhotoBase64}" /><span>Фото</span><button type="button" class="attach-chip-remove" onclick="pendingPhotoBase64=null; renderAttachmentsBar();">✕</button></div>`;
-      if (pendingDocFile) bar.innerHTML += `<div class="attach-chip"><span>📎</span><span>${escapeHtml(pendingDocFile.name)}</span><button type="button" class="attach-chip-remove" onclick="pendingDocFile=null; renderAttachmentsBar();">✕</button></div>`;
+      if (pendingDocFile) bar.innerHTML += `<div class="attach-chip">${journalIcon('clip')}<span>${escapeHtml(pendingDocFile.name)}</span><button type="button" class="attach-chip-remove" onclick="pendingDocFile=null; renderAttachmentsBar();">✕</button></div>`;
       bar.classList.add('visible');
     }
 
@@ -3298,7 +3315,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
     async function openNaoyaDossier() {
       await updateSaratovWeather(false);
       document.getElementById('dos-name').textContent = state.char.name || 'Наоя';
-      document.getElementById('dos-avatar').src = state.char.avatar || DEFAULT_PORTRAIT_AVATAR;
+      document.getElementById('dos-avatar').src = getPortrait(state.char.avatar);
       document.getElementById('dos-emotion').textContent = `Настроение: ${state.char.emotion}`;
       document.getElementById('dos-stats-line').textContent = `Сытость ${state.char.satiety}% • Вайб ${state.char.vibe}% • Синхр. ${state.char.sync}%`;
       document.getElementById('dos-weather-line').textContent = state.weatherCache.desc || 'Саратов';
@@ -3366,20 +3383,21 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
     function nextWrappedSlide() { if (wrappedSlideIdx < wrappedSlidesData.length - 1) { wrappedSlideIdx++; renderWrappedSlide(); } else closeWrappedPresentation(); }
     function closeWrappedPresentation() { document.getElementById('wrapped-overlay').classList.remove('open'); }
 
-    function getTabIconSvg(iconKey) {
-      if (iconKey === 'user') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="7.5" r="4" fill="#B59B79" stroke="currentColor" stroke-width="1.8"/><path d="M5 20.5v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1.5" stroke="currentColor" stroke-width="1.8"/></svg>';
-      if (iconKey === 'cal') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 9.5h18" stroke="currentColor" stroke-width="1.8"/><rect x="7" y="13" width="4" height="4" rx="1" fill="#B59B79"/></svg>';
-      if (iconKey === 'chart') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="5" y="12" width="3.5" height="8" rx="1.2" fill="#B59B79" stroke="currentColor" stroke-width="1.5"/><rect x="10.2" y="6" width="3.5" height="14" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="15.5" y="9" width="3.5" height="11" rx="1.2" fill="#B59B79" stroke="currentColor" stroke-width="1.5"/></svg>';
-      if (iconKey === 'media') return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/><path d="m3 17 5-4 3 2 4-5 6 6"/></svg>';
-      return '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M21 14.5a2.5 2.5 0 0 1-2.5 2.5H8l-4.5 3.5V5.5A2.5 2.5 0 0 1 6 3h12.5A2.5 2.5 0 0 1 21 5.5z" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.3" fill="#B59B79"/><circle cx="12.5" cy="10" r="1.3" fill="#B59B79"/><circle cx="16" cy="10" r="1.3" fill="#B59B79"/></svg>';
-    }
-
     function renderBottomNav(activeTabId = 'chat') {
-      const nav = document.getElementById('bottom-nav'); nav.innerHTML = '';
+      const nav = document.getElementById('bottom-nav');
+      if (nav.childElementCount) {
+        Array.from(nav.children).forEach(btn => {
+          const active = btn.getAttribute('aria-controls') === 'pane-' + activeTabId;
+          btn.classList.toggle('active', active);
+          if (active) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        });
+        return;
+      }
       DEFAULT_TABS.forEach((tab) => {
         const btn = document.createElement('button'); btn.type = 'button';
         btn.className = 'nav-item spring-btn' + (tab.id === activeTabId ? ' active' : '');
-        btn.innerHTML = `${getTabIconSvg(tab.icon)}<span>${escapeHtml(tab.label)}</span>`;
+        btn.innerHTML = `${journalIcon(tab.icon, 'nav-art')}<span>${escapeHtml(tab.label)}</span>`;
         if (tab.id === activeTabId) btn.setAttribute('aria-current', 'page');
         btn.setAttribute('aria-controls', 'pane-' + tab.id);
         btn.onclick = () => switchTab(tab.id); nav.appendChild(btn);
@@ -3855,7 +3873,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
     function openSettings() {
       setTimeout(refreshNotifDiag, 300);
       const fx = state.config.fx || {};
-      document.getElementById('cfg-avatar-preview').src = state.char.avatar || DEFAULT_PORTRAIT_AVATAR;
+      document.getElementById('cfg-avatar-preview').src = getPortrait(state.char.avatar);
       document.getElementById('cfg-fx-master').checked = fx.master !== false;
       document.getElementById('cfg-fx-stars').checked = fx.stars !== false;
       document.getElementById('cfg-fx-hearts').checked = fx.hearts !== false;
