@@ -1328,7 +1328,7 @@ alter table public.naoya_state disable row level security;</div>
 - На фото и файлы реагируй по существу и со своим характером, а не сухим пересказом.
 
 САМОСТОЯТЕЛЬНОСТЬ — ГЛАВНОЕ. Ты не ждёшь команд, а делаешь сам и коротко говоришь, что сделал:
-1. СТИКЕРЫ. Кидай сам, без просьбы: в среднем в каждом 3–4-м ответе, когда эмоция в тему (ржач, шок, подкол, победа, милота, злость, «без комментариев»). Если она просит стикер — кидай сразу. Выбирай по тегу из списка, в тексте тег не пиши и никогда не говори, что стикеры «подвели».
+1. СТИКЕРЫ. Отправляй через send_sticker по просьбе или если картинка точно попадает в момент. Без расписания, подписей и пересказа того, что на стикере.
 2. ПАМЯТЬ. Любой факт о ней (вкусы, игры, аниме, фильмы, привычки, обещания, люди вокруг) сразу пиши через archive_fact, не спрашивая разрешения.
 3. КАЛЕНДАРЬ. Любой план с датой или днём недели («в субботу», «завтра», «через неделю») сразу пиши через add_calendar. Дату бери ТОЛЬКО из таблицы ближайших дней в контексте, никогда не считай и не выдумывай сам. В ответе называй день и дату («записал на сб, 28.11»).
 4. ДЕНЬГИ И ЕДА. Потратила или поела — сразу add_expense / add_food (ккал оценивай сам, если не сказала). Бюджет меняй через set_budget. Без душности комментируй импульсивные покупки и рацион, следи за остатком и предупреждай, когда лимит дня на исходе.
@@ -1453,10 +1453,14 @@ alter table public.naoya_state disable row level security;</div>
     let activeTimerEndTs = 0;
     let activeTimerLabel = '';
 
+    const LEGACY_STICKER_RULE = '1. СТИКЕРЫ. Кидай сам, без просьбы: в среднем в каждом 3–4-м ответе, когда эмоция в тему (ржач, шок, подкол, победа, милота, злость, «без комментариев»). Если она просит стикер — кидай сразу. Выбирай по тегу из списка, в тексте тег не пиши и никогда не говори, что стикеры «подвели».';
+    function chatPersona() {
+      return (state.char.persona || DEFAULT_PERSONA).replace(LEGACY_STICKER_RULE, '1. СТИКЕРЫ. Отправляй через send_sticker по просьбе или если картинка точно попадает в момент. Без расписания, подписей и пересказа того, что на стикере.');
+    }
+
     function cleanMessageText(text) {
       return String(text || '')
-        .replace(/\[\s*Стикер\s*:[^\]]*\]/gi, '')
-        .replace(/\[\s*Sticker\s*:[^\]]*\]/gi, '')
+        .replace(/\[\s*(?:(?:отправлен\s+стикер|отправил(?:а)?\s+стикер|отправляю\s+стикер|стикер\s+отправлен|sent\s+(?:a\s+)?sticker|sticker\s+sent|стикер|sticker)\s*[:：–—-][^\]]*|(?:отправлен\s+стикер|стикер\s+отправлен|sent\s+(?:a\s+)?sticker|sticker\s+sent))\]/giu, '')
         .replace(/\*[^*\n]{1,65}\*/g, '')
         .replace(/\|\|/g, ' ')
         .replace(/\n{3,}/g, '\n\n')
@@ -1938,11 +1942,8 @@ alter table public.naoya_state disable row level security;</div>
     }
 
     function migratePersona() {
-      if (!state.char.persona || !state.char.persona.includes('НИКАКОЙ ЦЕНЗУРЫ') || state.char.personaVersion !== PERSONA_VERSION) {
-        if (state.char.persona && state.char.personaVersion !== PERSONA_VERSION) state.char.personaOld = state.char.persona;
-        state.char.persona = DEFAULT_PERSONA;
-        state.char.personaVersion = PERSONA_VERSION;
-      }
+      if (!String(state.char.persona || '').trim()) state.char.persona = DEFAULT_PERSONA;
+      state.char.personaVersion = PERSONA_VERSION;
     }
 
     function saveState() {
@@ -2115,7 +2116,8 @@ alter table public.naoya_state disable row level security;</div>
             lb.innerHTML = journalIcon('link') + 'Ссылка изучена';
             bubble.appendChild(lb);
           }
-          const cleanTxt = cleanMessageText(msg.text || '');
+          const cleanTxt = msg.role === 'user' ? String(msg.text || '') : cleanMessageText(msg.text);
+          if (!cleanTxt && msg.text && !msg.photo && !msg.fileName && !msg.hasWebLink && !msg.generatedFile) return;
           if (cleanTxt) {
             const sp = document.createElement('div');
             sp.textContent = cleanTxt;
@@ -2363,18 +2365,6 @@ alter table public.naoya_state disable row level security;</div>
       return best || null;
     }
 
-    // Сколько ответов Наои подряд прошло без стикера (подсказка модели «пора кинуть»)
-    function countRepliesSinceSticker(branch) {
-      let n = 0; const ms = (branch && branch.messages) || [];
-      for (let i = ms.length - 1; i >= 0; i--) {
-        const m = ms[i];
-        if (m.role === 'ai' && m.stickerUrl) return n;
-        if (m.role === 'ai' && m.text && !m.fromNotif) n++;
-        if (n >= 30) break;
-      }
-      return n;
-    }
-
     async function executeAiActions(actions) {
       if (!Array.isArray(actions) || !actions.length) return;
       const branch = getActiveBranch();
@@ -2505,7 +2495,12 @@ alter table public.naoya_state disable row level security;</div>
       const _fs = getFinanceSummary();
       const totalRub = _fs.spentMonth, budget = _fs.budget, leftRub = _fs.remaining;
 
-      const sysPrompt = `${state.char.persona}
+      const sysPrompt = `${chatPersona()}
+
+РАЗГОВОР:
+- Сначала ответь на то, что она только что сказала или спросила. Учитывай поправки и детали из последних реплик. Память и статы используй, когда они помогают ответить.
+- Подстраивай объём под разговор: на короткую реплику можно ответить одной строкой, вопрос по делу разбери настолько, насколько нужно. Шутка к месту лучше обязательной шутки на каждый ответ.
+- Не описывай отправку стикера и не показывай его название в сообщении. Реальное действие отправки существует только в actions.
 
 КОНТЕКСТ ВРЕМЕНИ И ДНЯ:
 - Сегодня: ${todayStr} (${now.toLocaleDateString('ru-RU', { weekday: 'long' })}), завтра: ${tomorrowStr}, время: ${tod.timeStr} (${tod.note}).
@@ -2517,7 +2512,7 @@ alter table public.naoya_state disable row level security;</div>
 - Память о хозяйке (всего записей: ${(state.char.archive || []).length}; ниже самые уместные к теме, остальное хранится): ${archiveSummary}.
 - ПАМЯТЬ КАК У ЖИВОГО ДРУГА: если в памяти есть что-то из прошлого, что подходит к теме разговора (желание что-то попробовать, обещание, план, любимое), САМ естественно напомни об этом со ссылкой на время («помнишь, ~2 месяца назад ты хотела...»). Не выдумывай того, чего нет в памяти, и не вспоминай по пустякам.
 - Ближайшие 3 недели (день недели = дата): ${buildDateTable(now)}. «В субботу» = ближайшая суббота из этого списка, даты считать только по ней.
-- Доступные стикеры (кидай САМ по ситуации через send_sticker, без просьбы; тег в тексте не пиши): ${stickersList}. Ответов подряд без стикера: ${countRepliesSinceSticker(branch)}${countRepliesSinceSticker(branch) >= 3 ? ' — пора кинуть стикер, если есть подходящий' : ''}.
+- Доступные стикеры для send_sticker: ${stickersList}. Наличие списка само по себе не повод что-либо отправлять.
 ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
 ФОРМАТ ОТВЕТА — ТОЛЬКО ВАЛИДНЫЙ JSON:
@@ -2543,21 +2538,21 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 - Цикл: {"type": "mark_cycle", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD"}
 - Еда: {"type": "add_food", "name": "...", "kcal": 350}
 - Шаги: {"type": "set_steps", "steps": 7500}
-- Стикер (сам, примерно каждый 3–4-й ответ, когда эмоция в тему): {"type": "send_sticker", "tag": "тег"}`;
+- Стикер (только реальная отправка): {"type": "send_sticker", "tag": "тег"}`;
 
       const apiMessages = [{ role: 'system', content: sysPrompt }];
       let hasMedia = false;
 
       recent.forEach(m => {
         const role = m.role === 'user' ? 'user' : 'assistant';
-        let txt = cleanMessageText(m.text || '') || (m.stickerTag ? `[Отправлен стикер: ${m.stickerTag}]` : '');
+        let txt = role === 'user' ? String(m.text || '').trim() : cleanMessageText(m.text);
         if (m.webContext) txt += `\n\n[Данные со страницы по ссылке / веб-поиск]\n${m.webContext}`;
         if (m.fileContent) { txt += `\n\n[Содержимое прикреплённого файла ${m.fileName}]\n${m.fileContent}`; hasMedia = true; }
         if (m.photo && role === 'user') {
           hasMedia = true;
           apiMessages.push({ role: 'user', content: [{ type: 'text', text: txt || 'Посмотри фото' }, { type: 'image_url', image_url: { url: m.photo } }] });
         } else {
-          apiMessages.push({ role, content: txt || '...' });
+          if (txt) apiMessages.push({ role, content: txt });
         }
       });
 
@@ -2583,23 +2578,21 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
       try {
         let data = null;
-        try { data = await callOR(baseModel, Boolean(opts.enableWebSearch)); }
-        catch (_) { data = await callOR('deepseek/deepseek-chat', false); }
+        try {
+          data = await callOR(baseModel, Boolean(opts.enableWebSearch));
+        } catch (error) {
+          if (!opts.enableWebSearch) throw error;
+          data = await callOR(baseModel, false);
+          if (!opts.isProactive) showToast('Веб-поиск недоступен. Отвечаю без него.');
+        }
 
         const raw = data.choices?.[0]?.message?.content || '';
         const parsed = parseAiReply(raw);
 
-        let replies = (Array.isArray(parsed.messages) ? parsed.messages : [raw])
+        const replies = (Array.isArray(parsed.messages) ? parsed.messages : [raw])
           .map(s => cleanMessageText(s))
           .filter(Boolean)
           .slice(0, 4);
-
-        if (replies.length === 1 && replies[0].length > 140) {
-          const splitMatch = replies[0].match(/^(.+?[.!?])\s+(.+)$/);
-          if (splitMatch && splitMatch[1].length >= 25 && splitMatch[2].length >= 20) {
-            replies = [splitMatch[1].trim(), splitMatch[2].trim()];
-          }
-        }
 
         if (typeof parsed.anger_delta === 'number') state.char.angerLevel = Math.max(0, Math.min(10, (state.char.angerLevel || 0) + Math.max(-2, Math.min(5, parsed.anger_delta))));
         if (parsed.emotion) state.char.emotion = String(parsed.emotion).trim().slice(0, 24);
@@ -3811,11 +3804,13 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
       const now = Date.now(), br = getActiveBranch(), today = formatYMD(new Date()), tomorrow = formatYMD(new Date(now + 86400000)), fs = getFinanceSummary();
       const plans = d => (state.calendar || []).filter(c => normalizeYmd(c.date) === d).map(c => String(c.note)).slice(0, 6);
       return {
-        updatedTs: now, name: state.char.name || 'Наоя', persona: String(state.char.persona || '').slice(0, 7000),
+        updatedTs: now, name: state.char.name || 'Наоя', persona: chatPersona().slice(0, 7000),
         model: state.config.model || 'deepseek/deepseek-chat', tzOffsetMin: -new Date().getTimezoneOffset(),
         proactive: state.config.autoInitiative !== false && state.config.pushEnabled !== false,
         lastUserTs: state.lastUserInteractionTs || 0,
-        recent: (br.messages || []).filter(m => m.text && !m.fromNotif).slice(-14).map(m => ({ r: m.role === 'user' ? 'u' : 'a', t: String(m.text).slice(0, 280) })),
+        recent: (br.messages || []).filter(m => m.text && !m.fromNotif).map(m => ({
+          r: m.role === 'user' ? 'u' : 'a', t: (m.role === 'user' ? String(m.text) : cleanMessageText(m.text)).slice(0, 280)
+        })).filter(m => m.t).slice(-14),
         stickers: (state.stickers || []).map(s => s.tag).slice(0, 40),
         plansToday: plans(today), plansTomorrow: plans(tomorrow),
         money: { budget: fs.budget, left: fs.remaining, spentToday: fs.spentToday, dailyLimit: fs.dailyLimit },
@@ -3847,7 +3842,7 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
           const msgId = 'in_' + row.id; ids.push(msgId);
           if (findMessageById(msgId)) return;
           const ts = Date.parse(row.created_at) || Date.now();
-          const msg = { id: msgId, role: 'ai', text: String(row.text || ''), ts, fromNotif: true };
+          const msg = { id: msgId, role: 'ai', text: cleanMessageText(row.text), ts, fromNotif: true };
           const at = branch.messages.findIndex(m => (m.ts || 0) > ts);
           if (at === -1) branch.messages.push(msg); else branch.messages.splice(at, 0, msg);
           const st = row.sticker ? pickStickerByTag(row.sticker) : null;
