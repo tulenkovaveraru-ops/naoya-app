@@ -441,3 +441,59 @@ body:not([data-tab="chat"]) .sub-controls:not(:has(.live-widget-bar.visible)) { 
 .toast-banner.show.has-action { pointer-events: auto; }
 .toast-banner.has-action button { margin-inline-start: 9px; }
 .calendar-task-toolbar button[aria-pressed="true"] { text-decoration: underline; }
+
+.model-settings .field-label { color: #4a2f20; }
+.model-settings [hidden] { display: none; }
+.model-settings #cfg-aitunnel-access { margin-top: 8px; }
+.model-hint { margin: 4px 0; font-size: .78rem; opacity: .8; }
+.model-route { grid-template-columns: minmax(0, .9fr) minmax(0, 1.35fr); }
+.model-route .select-input { padding-inline: 8px 22px; }
+.model-picker { min-width: 0; }
+.model-picker[open] { display: contents; }
+.model-picker > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100%;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+  background: #fff3dc;
+  color: #3b2517;
+}
+.model-picker > summary::-webkit-details-marker { display: none; }
+.model-picker > summary::after {
+  content: '';
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  transform: translateY(-2px) rotate(45deg);
+}
+.model-picker[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.model-picker > summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-panel { grid-column: 1 / -1; min-width: 0; }
+.model-results { max-height: min(41vh, 25rem); overflow: auto; overscroll-behavior: contain; margin-top: 5px; }
+.model-results h4 { margin: 8px 4px 3px; font-size: .84rem; }
+.model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  border: 0;
+  border-bottom: 1px solid #d5bd98;
+  border-radius: 0;
+  padding: 7px;
+  text-align: left;
+  background: #fff3dc;
+  color: #3b2517;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.model-option[aria-pressed="true"] { background: #dfc7a2; }
+.model-price { flex-shrink: 0; font-size: .7rem; }
