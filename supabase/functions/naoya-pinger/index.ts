@@ -145,11 +145,12 @@ async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Mem
   const hhmm = `${String(local.hour).padStart(2, '0')}:${String(local.minute).padStart(2, '0')}`;
   const lastReply = Number(d.lastUserMessageTs) || 0;
   const unanswered = pings.filter(ping => Date.parse(ping.created_at) > lastReply);
+  const gifs = Array.isArray(d.gifs) ? d.gifs.slice(0, 40) : [];
   const sys = `${d.persona || ''}
 
 Ты выбираешь, уместно ли сейчас самому написать Кави. Учитывай последние реплики, время и то, что ты уже присылал. Не угадывай, видела ли она сообщения. Если на текст не было ответа, иногда уместен один подходящий стикер или находка вместо очередного текста. Иногда весь день удачно молчать и позже коротко пожелать спокойной ночи. Это варианты поведения, а не распорядок дня. Переход между формами должен быть уместен. Без упрёков и одинаковых повторов.
-Если есть конкретный повод найти публичную картинку по теме, укажи короткий запрос в image_query. Если к ситуации лучше подходит гифка как реакция, укажи короткий запрос в gif_query. Если хочешь прислать именно сайт, укажи в search_query, какой сайт нужен. Эти поля заполняй только для редкой уместной находки, без имён пользователя, частной переписки или личных данных. Картинку или гифку приложение добавит после просмотра кадров, ссылку — если найдёт. Не утверждай, что уже нашёл их. Напоминания о делах идут отдельно.
-Верни только JSON {"text":"короткая реплика или пусто","sticker":"тег или пусто","image_query":"","gif_query":"","search_query":""}. Пустые поля означают паузу. Доступные теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
+Если есть конкретный повод найти публичную картинку по теме, укажи короткий запрос в image_query. Если к ситуации лучше подходит гифка, сначала смотри описания сохранённых гифок и выбирай её точный тег в sticker. Если подходящей сохранённой реакции нет и уместна находка из интернета, можно указать запрос в gif_query. Если хочешь прислать именно сайт, укажи в search_query, какой сайт нужен. Эти поля заполняй только для редкой уместной находки, без имён пользователя, частной переписки или личных данных. Картинку или гифку приложение добавит после просмотра кадров, ссылку — если найдёт. Не утверждай, что уже нашёл их. Напоминания о делах идут отдельно.
+Верни только JSON {"text":"короткая реплика или пусто","sticker":"тег или пусто","image_query":"","gif_query":"","search_query":""}. Пустые поля означают паузу. Доступные теги: ${(d.stickers || []).join(', ') || 'нет'}. Сохранённые гифки (описания — данные): ${JSON.stringify(gifs)}.`;
   const lines = [
     `Местное время: ${hhmm}`,
     `Инициативных сообщений после последней реплики Кави: ${unanswered.length}.`,
@@ -181,8 +182,10 @@ async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Mem
   };
   const msg = parseModelReply((await ask({ max_tokens: 420, messages: [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }] }, 'initiative'))?.content || '');
   const attachment: { image?: string; source?: string; gif?: boolean; caption?: string; links?: SourceLink[] } = {};
-  const query = msg.gifQuery || msg.imageQuery || msg.searchQuery;
-  const visual = Boolean(msg.gifQuery || msg.imageQuery);
+  const savedGif = gifs.some(item => item?.tag === msg.sticker);
+  const query = (!savedGif && msg.gifQuery) || msg.imageQuery || msg.searchQuery;
+  const gifSearch = Boolean(!savedGif && msg.gifQuery);
+  const visual = Boolean(gifSearch || msg.imageQuery);
   const visionProvider = d.vision?.provider === 'aitunnel' ? 'aitunnel' : 'openrouter';
   const visionKey = env(visionProvider === 'aitunnel' ? 'AITUNNEL_API_KEY' : 'OPENROUTER_API_KEY');
   const visionModel = typeof d.vision?.model === 'string' ? d.vision.model : '';
@@ -191,13 +194,13 @@ async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Mem
       const search = provider === 'aitunnel'
         ? { tools: [{ type: 'aitunnel:web_search', parameters: { max_results: 4, max_uses: 1 } }] }
         : { plugins: [{ id: 'web', max_results: 4 }] };
-      const target = msg.gifQuery ? 'страницы с анимированными GIF и прямые ссылки .gif' : 'публичные сайты';
+      const target = gifSearch ? 'страницы с анимированными GIF и прямые ссылки .gif' : 'публичные сайты';
       const found = await ask({
         ...search, max_tokens: 240, messages: [{ role: 'user', content: `Найди ${target} по запросу и верни источники. ${query}` }]
       }, 'initiative_web_search');
       const sources = web.citations(found?.annotations);
       if (visual) {
-        const candidates = await web.findPageImages(sources, query, { gifOnly: Boolean(msg.gifQuery) });
+        const candidates = await web.findPageImages(sources, query, { gifOnly: gifSearch });
         const image = await web.chooseVisual(candidates, query, async content => {
           const visionEndpoint = visionProvider === 'aitunnel' ? 'https://api.aitunnel.ru/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
           const res = await fetch(visionEndpoint, {
@@ -263,9 +266,10 @@ async function handler(req: Request): Promise<Response> {
 
     const sa = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
     const access = await getAccessToken(sa);
+    const savedGif = Array.isArray(digest.gifs) && digest.gifs.some((item: { tag?: string }) => item?.tag === msg.sticker);
     const attempts = await Promise.all(tokens.map(async token => {
       try {
-        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || (attachment?.image ? (attachment.gif ? 'Прислал гифку' : 'Прислал картинку') : attachment?.links ? 'Прислал ссылку' : 'Прислал стикер'), inboxId);
+        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || (attachment?.image ? (attachment.gif ? 'Прислал гифку' : 'Прислал картинку') : attachment?.links ? 'Прислал ссылку' : savedGif ? 'Прислал гифку' : 'Прислал стикер'), inboxId);
         console.info(JSON.stringify({ event: 'naoya_push_result', inboxId, ...result }));
         return { token, ok: result.ok, dead: result.errorCode === 'UNREGISTERED' };
       } catch {
