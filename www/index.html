@@ -2262,6 +2262,7 @@ alter table public.naoya_state disable row level security;</div>
           branch.messages[idx].hasWebLink = detectedUrls.length > 0;
           delete branch.messages[idx].photoError;
           delete branch.messages[idx].replyError;
+          delete branch.messages[idx].localDiagnostic;
           branch.messages[idx].replyMode = mode;
           branch.messages[idx].updatedAt = Date.now();
           if (!detectedUrls.length) branch.messages[idx].webContext = '';
@@ -2579,7 +2580,9 @@ alter table public.naoya_state disable row level security;</div>
       if (!opts.isProactive && !opts.syntheticUserTurn && !opts.replay && !lastUser?.stickerUrl) replyTarget = lastUser;
       if (replyTarget && !replyTarget.photo && !replyTarget.fileName && modelStatusQuestion(replyTarget.text)) {
         delete replyTarget.replyError;
-        branch.messages.push({ id: newId('a'), role: 'ai', text: modelStatusText(branch), ts: Date.now() });
+        replyTarget.localDiagnostic = true;
+        replyTarget.updatedAt = Date.now();
+        branch.messages.push({ id: newId('a'), role: 'ai', text: modelStatusText(branch), ts: Date.now(), localDiagnostic: true });
         bumpRevisionAndSave();
         return;
       }
@@ -2587,7 +2590,7 @@ alter table public.naoya_state disable row level security;</div>
         : !opts.isProactive && !opts.syntheticUserTurn
           ? (lastUser?.photo ? lastUser : mode === 'vision' ? [...branch.messages].reverse().find(m => m.role === 'user' && m.photo && !m.photoError) : null)
           : null;
-      const recent = branch.messages.slice(-18);
+      const recent = branch.messages.filter(message => !message.localDiagnostic || message === replyTarget).slice(-18);
       if (photoMessage && !recent.includes(photoMessage)) recent.unshift(photoMessage);
       const task = photoMessage || mode === 'vision' ? 'vision' : mode === 'complex' ? 'complex' : 'chat';
       const route = selectedRoute(task);
@@ -2600,7 +2603,7 @@ alter table public.naoya_state disable row level security;</div>
       const linksList = state.profileLinks.map(l => `${l.title}${l.note ? ' (' + l.note + ')' : ''}: ${l.url || 'не указана'}`).join(' | ');
       const stickersList = state.stickers.length ? state.stickers.map(s => `"${s.tag}"`).join(', ') : 'пока нет';
       const plansList = state.calendar.slice(0, 35).map(c => `id=${c.id} | ${c.kind || 'plan'} | ${c.date}${c.time ? ' ' + c.time : ''} | ${planClosed(c) ? 'готово' : 'открыто'} | ${c.note}`).join('; ') || 'нет записанных планов';
-      const latestTopics = branch.messages.filter(m => m.role === 'user' && m.text).slice(-3).map(m => m.text);
+      const latestTopics = recent.filter(m => m.role === 'user' && m.text).slice(-3).map(m => m.text);
       const currentTopic = latestTopics.pop() || '';
       const archiveSummary = formatMemoriesForPrompt(selectMemories(currentTopic, latestTopics.join(' '))) || 'подходящих записей нет';
 
@@ -2612,7 +2615,7 @@ alter table public.naoya_state disable row level security;</div>
 ${chatPersona()}
 
 РАЗГОВОР:
-- Сначала ответь на то, что она только что сказала или спросила. Учитывай поправки и детали из последних реплик. Память и статы используй, когда они помогают ответить.
+- Сначала ответь на последнюю реплику. На «ало» или короткое приветствие достаточно короткого живого отклика. Не представляйся заново каждый раз и не возвращайся к меню или настройкам модели, если об этом не спросили. Учитывай прошлые реплики, когда они помогают ответить.
 - Подстраивай объём под разговор: на короткую реплику можно ответить одной строкой, вопрос по делу разбери настолько, насколько нужно. Шутка к месту лучше обязательной шутки на каждый ответ.
 - Не описывай отправку стикера и не показывай его название в сообщении. Реальное действие отправки существует только в actions.
 
@@ -3794,12 +3797,14 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         return await requestModel(route, 'chat/completions', body, task, initiative);
       } catch (err) {
         const temporary = (err.status === 429 || err.status === 503) && err.upstream && !err.accountLimit && !err.retryAfter;
-        if (initiative || body.tools || !temporary || !isFreeRoute(route)) throw err;
-        // A provider can throttle a model independently of the account-wide free quota.
-        // Generate at most once more, with an explicitly free route.
-        const freeGemma = task === 'complex' ? 'google/gemma-4-31b-it:free' : 'google/gemma-4-26b-a4b-it:free';
-        const model = route.model === 'openrouter/free' ? freeGemma : 'openrouter/free';
-        showTypingStatus('Пробую другую бесплатную модель…');
+        if (initiative || body.tools || !temporary || route.provider !== 'openrouter') throw err;
+        if (route.model !== 'openrouter/free') {
+          err.message = `${route.model} временно не отвечает. Повтори запрос или выбери другую модель в настройках.`;
+          throw err;
+        }
+        // Only the explicit automatic mode may change models on a retry.
+        const model = task === 'complex' ? 'google/gemma-4-31b-it:free' : 'google/gemma-4-26b-a4b-it:free';
+        showTypingStatus('Автовыбор: пробую другую бесплатную модель…');
         return requestModel({ ...route, model }, 'chat/completions', { ...body, model }, task, initiative);
       }
     }
