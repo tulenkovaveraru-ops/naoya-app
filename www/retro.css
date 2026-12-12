@@ -496,3 +496,7 @@ body:not([data-tab="chat"]) .sub-controls:not(:has(.live-widget-bar.visible)) { 
 .model-option[aria-pressed="true"] { background: #dfc7a2; }
 .model-option-name { min-width: 0; }
 .model-price { flex-shrink: 0; white-space: nowrap; font-size: .7rem; }
+
+.chat-nav { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-nav .branches-row { flex: 1; min-width: 0; margin: 0; }
+.chat-nav > button { flex-shrink: 0; white-space: nowrap; }
