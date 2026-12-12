@@ -305,6 +305,7 @@
 
     .msg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px; padding: 0 4px; font-size: 10.5px; color: var(--text-muted); }
     .msg-row.ai .msg-meta { padding-left: 35px; }
+    .msg-meta .reply-model { min-width: 0; overflow-wrap: anywhere; }
     .msg-meta .reply-error { flex: 0 0 100%; overflow-wrap: anywhere; }
     .regen-link { background: none; border: none; color: var(--text-secondary); font-size: 10.5px; font-weight: 700; cursor: pointer; padding: 0; }
 
@@ -2162,6 +2163,14 @@ alter table public.naoya_state disable row level security;</div>
         const tm = document.createElement('span');
         tm.textContent = new Date(msg.ts || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         meta.appendChild(tm);
+        if (msg.role === 'ai' && msg.modelId) {
+          const caption = document.createElement('span');
+          const entry = openRouterCatalog.find(model => model.id === msg.modelId);
+          caption.className = 'reply-model';
+          caption.textContent = entry?.name || msg.modelId;
+          caption.title = msg.modelId;
+          meta.append(caption);
+        }
 
         if (msg.role === 'user' && !msg.stickerUrl) {
           const ed = document.createElement('button');
@@ -2535,6 +2544,27 @@ alter table public.naoya_state disable row level security;</div>
       document.getElementById('typing-label').textContent = '';
     }
 
+    function modelStatusQuestion(text) {
+      const phrase = String(text || '').toLowerCase().trim().replace(/[?!.,…]+$/u, '').replace(/\s+/g, ' ');
+      return /^(?:(?:ты )?на какой (?:сейчас )?модели(?: ты| сейчас)?|(?:какая|что за) (?:у тебя )?(?:сейчас )?модель(?: у тебя| сейчас)?|ты (?:какая|что за) модель|(?:скажи )?какая модель (?:сейчас )?(?:отвечает|у тебя))$/u.test(phrase);
+    }
+
+    function actualModelId(data) {
+      const id = typeof data?.model === 'string' ? data.model.trim() : '';
+      return id && id !== 'openrouter/free' ? id.slice(0, 180) : '';
+    }
+
+    function modelStatusText(branch) {
+      const route = selectedRoute('chat');
+      const configured = route.model === 'openrouter/free' ? 'автовыбор бесплатной модели OpenRouter' : route.model || 'модель ещё не выбрана';
+      const previous = branch.messages.findLast(message => message.role === 'ai' && message.modelId)?.modelId;
+      return `Для чата выбрано: ${configured}. ${previous ? 'Последний ответ с известной моделью: ' + previous + '.' : 'ID модели предыдущего ответа у меня пока нет.'}`;
+    }
+
+    function normalizeVocative(text) {
+      return text.replace(/(^|[,.!?]\s+)(kavya|kavia|kavi)(?=\s*[,!.?…:]|$)/giu, '$1Кави');
+    }
+
     async function fetchAiReply(systemHint = '', opts = {}) {
       if (isAiBusy) return;
       isAiBusy = true;
@@ -2547,6 +2577,12 @@ alter table public.naoya_state disable row level security;</div>
       const mode = opts.mode || (opts.isProactive || opts.syntheticUserTurn ? 'chat' : activeAiMode);
       const lastUser = [...branch.messages].reverse().find(m => m.role === 'user');
       if (!opts.isProactive && !opts.syntheticUserTurn && !opts.replay && !lastUser?.stickerUrl) replyTarget = lastUser;
+      if (replyTarget && !replyTarget.photo && !replyTarget.fileName && modelStatusQuestion(replyTarget.text)) {
+        delete replyTarget.replyError;
+        branch.messages.push({ id: newId('a'), role: 'ai', text: modelStatusText(branch), ts: Date.now() });
+        bumpRevisionAndSave();
+        return;
+      }
       photoMessage = opts.photoId ? branch.messages.find(m => m.role === 'user' && m.id === opts.photoId && m.photo)
         : !opts.isProactive && !opts.syntheticUserTurn
           ? (lastUser?.photo ? lastUser : mode === 'vision' ? [...branch.messages].reverse().find(m => m.role === 'user' && m.photo && !m.photoError) : null)
@@ -2572,7 +2608,8 @@ alter table public.naoya_state disable row level security;</div>
       const _fs = getFinanceSummary();
       const totalRub = _fs.spentMonth, budget = _fs.budget, leftRub = _fs.remaining;
 
-      const sysPrompt = `${chatPersona()}
+      const sysPrompt = `Ты ведёшь диалог как Наоя и говоришь о себе в мужском роде. Собеседница — Кави. Пиши её имя ровно так, кириллицей, и используй его только там, где естественно обратиться по имени. Вопрос собеседницы требует ответа, а не повторения её фразы. О служебных данных вроде ID модели сообщает приложение.
+${chatPersona()}
 
 РАЗГОВОР:
 - Сначала ответь на то, что она только что сказала или спросила. Учитывай поправки и детали из последних реплик. Память и статы используй, когда они помогают ответить.
@@ -2651,7 +2688,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         if (photoMessage) { delete photoMessage.photoError; photoMessage.updatedAt = Date.now(); }
 
         const replies = (Array.isArray(parsed.messages) ? parsed.messages : [raw])
-          .map(s => cleanMessageText(s))
+          .map(s => normalizeVocative(cleanMessageText(s)))
           .filter(Boolean)
           .slice(0, 4);
 
@@ -2659,6 +2696,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         if (parsed.emotion) state.char.emotion = String(parsed.emotion).trim().slice(0, 24);
         if (typeof parsed.vibe_delta === 'number') state.char.vibe = Math.max(0, Math.min(100, state.char.vibe + parsed.vibe_delta));
 
+        const modelId = actualModelId(data);
         const webSources = (data.choices?.[0]?.message?.annotations || [])
           .map(item => item.url_citation).filter(item => /^https?:\/\//i.test(item?.url || '')).slice(0, 6);
         let firstReplyId = '';
@@ -2666,7 +2704,11 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
           if (i > 0) await new Promise(r => setTimeout(r, 420));
           const rid = 'a_' + Date.now() + '_' + i;
           if (i === 0) firstReplyId = rid;
-          branch.messages.push({ id: rid, role: 'ai', text: replies[i], ts: Date.now(), ...(i === 0 && webSources.length ? { webSources } : {}) });
+          branch.messages.push({
+            id: rid, role: 'ai', text: replies[i], ts: Date.now(),
+            ...(i === 0 && modelId ? { modelId } : {}),
+            ...(i === 0 && webSources.length ? { webSources } : {})
+          });
           renderMessages();
         }
 
