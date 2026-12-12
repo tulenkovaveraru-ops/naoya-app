@@ -303,8 +303,9 @@
       background: var(--ok-bg); color: var(--ok-text); font-size: 10.5px; font-weight: 700; margin-bottom: 4px;
     }
 
-    .msg-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; padding: 0 4px; font-size: 10.5px; color: var(--text-muted); }
+    .msg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px; padding: 0 4px; font-size: 10.5px; color: var(--text-muted); }
     .msg-row.ai .msg-meta { padding-left: 35px; }
+    .msg-meta .reply-error { flex: 0 0 100%; overflow-wrap: anywhere; }
     .regen-link { background: none; border: none; color: var(--text-secondary); font-size: 10.5px; font-weight: 700; cursor: pointer; padding: 0; }
 
     .typing-indicator {
@@ -2050,6 +2051,7 @@ alter table public.naoya_state disable row level security;</div>
         box.appendChild(empty);
       }
 
+      const lastUser = branch.messages.findLast(message => message.role === 'user' && !message.stickerUrl);
       branch.messages.forEach((msg, idx) => {
         if (msg.attachmentRemoved && !msg.text && !msg.fileName) return;
         const row = document.createElement('div');
@@ -2169,6 +2171,25 @@ alter table public.naoya_state disable row level security;</div>
           ed.onclick = () => startEditUserMessage(msg.id);
           meta.appendChild(ed);
         }
+        if (msg === lastUser && msg.replyMode !== 'image' && (msg.replyError || idx === branch.messages.length - 1)) {
+          if (msg.replyError) {
+            const status = document.createElement('span');
+            status.className = 'reply-error';
+            status.textContent = msg.replyError;
+            meta.append(status);
+          }
+          if (!isAiBusy) {
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'regen-link';
+            retry.textContent = msg.replyError ? 'Повторить ответ' : 'Получить ответ';
+            retry.onclick = () => fetchAiReply('', {
+              branch, mode: msg.replyMode || (msg.photo ? 'vision' : 'chat'),
+              enableWebSearch: shouldSearchWeb(msg.text || '', msg.hasWebLink ? [true] : [])
+            });
+            meta.append(retry);
+          }
+        }
         if (msg.role === 'ai' && idx === branch.messages.length - 1) {
           const rg = document.createElement('button');
           rg.type = 'button';
@@ -2231,6 +2252,8 @@ alter table public.naoya_state disable row level security;</div>
           branch.messages[idx].ts = Date.now();
           branch.messages[idx].hasWebLink = detectedUrls.length > 0;
           delete branch.messages[idx].photoError;
+          delete branch.messages[idx].replyError;
+          branch.messages[idx].replyMode = mode;
           branch.messages[idx].updatedAt = Date.now();
           if (!detectedUrls.length) branch.messages[idx].webContext = '';
           if (pendingDocFile) {
@@ -2247,6 +2270,7 @@ alter table public.naoya_state disable row level security;</div>
         msgObj = {
           id: 'u_' + Date.now(),
           role: 'user',
+          replyMode: mode,
           text,
           photo: pendingPhotoBase64 || null,
           fileName: pendingDocFile ? `${pendingDocFile.name} (${pendingDocFile.sizeLabel})` : null,
@@ -2517,11 +2541,12 @@ alter table public.naoya_state disable row level security;</div>
 
       showTypingStatus(`${state.char.name} печатает…`);
 
-      let photoMessage = null;
+      let photoMessage = null, replyTarget = null, receivedReply = false;
       const branch = opts.branch || getActiveBranch();
       try {
       const mode = opts.mode || (opts.isProactive || opts.syntheticUserTurn ? 'chat' : activeAiMode);
       const lastUser = [...branch.messages].reverse().find(m => m.role === 'user');
+      if (!opts.isProactive && !opts.syntheticUserTurn && !opts.replay && !lastUser?.stickerUrl) replyTarget = lastUser;
       photoMessage = opts.photoId ? branch.messages.find(m => m.role === 'user' && m.id === opts.photoId && m.photo)
         : !opts.isProactive && !opts.syntheticUserTurn
           ? (lastUser?.photo ? lastUser : mode === 'vision' ? [...branch.messages].reverse().find(m => m.role === 'user' && m.photo && !m.photoError) : null)
@@ -2618,6 +2643,11 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         const raw = data.choices?.[0]?.message?.content || '';
         if (!String(raw).trim()) throw new Error('модель вернула пустой ответ');
         const parsed = parseAiReply(raw);
+        receivedReply = true;
+        if (replyTarget?.replyError) {
+          delete replyTarget.replyError;
+          replyTarget.updatedAt = Date.now();
+        }
         if (photoMessage) { delete photoMessage.photoError; photoMessage.updatedAt = Date.now(); }
 
         const replies = (Array.isArray(parsed.messages) ? parsed.messages : [raw])
@@ -2667,15 +2697,23 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
 
         bumpRevisionAndSave();
       } catch (err) {
-        if (photoMessage) {
-          photoMessage.updatedAt = Date.now();
-          photoMessage.photoError = err.name === 'TimeoutError' ? 'Фото не разобрано: запрос не успел завершиться' : 'Фото не разобрано. Можно повторить запрос.';
-          bumpRevisionAndSave(); renderMessages();
+        const description = err.name === 'TimeoutError' ? 'Модель слишком долго отвечает' : err.message;
+        if (!receivedReply) {
+          if (replyTarget) {
+            replyTarget.updatedAt = Date.now();
+            replyTarget.replyError = description;
+          }
+          if (photoMessage) {
+            photoMessage.updatedAt = Date.now();
+            photoMessage.photoError = 'Фото не разобрано. Можно повторить запрос.';
+          }
+          if (replyTarget || photoMessage) bumpRevisionAndSave();
         }
-        if (!opts.isProactive) showToast(err.name === 'TimeoutError' ? 'Модель слишком долго отвечает' : err.message);
+        if (!opts.isProactive) showToast(description);
       } finally {
         hideTypingStatus();
         isAiBusy = false;
+        if (replyTarget || photoMessage) renderMessages();
         if (!sendInFlight) void syncCloud(false);
       }
     }
@@ -3676,12 +3714,52 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       return null;
     }
 
+    function modelRequestError(res, data, route) {
+      const problem = data?.error;
+      const status = Number(problem?.code) || res.status;
+      const service = route.provider === 'aitunnel' ? 'AITUNNEL' : 'OpenRouter';
+      const provider = String(problem?.metadata?.provider_name || '').trim().slice(0, 60);
+      const message = String(problem?.message || (typeof problem === 'string' ? problem : ''));
+      const raw = problem?.metadata?.raw;
+      const details = [message, typeof raw === 'string' ? raw.slice(0, 1000) : ''].join(' ');
+      const accountLimit = /(?:daily|per.day|free.model.per.day|credits|account|api.key).{0,30}(?:limit|quota)|(?:limit|quota).{0,30}(?:per.day|daily|account|api.key)|daily_limit/i.test(details);
+      const upstream = Boolean(provider || /^provider returned error[.!]?$/i.test(message));
+      const retryAfter = res.headers.get('Retry-After');
+      const labels = {
+        401: 'Ключ или код доступа не принят',
+        402: 'Недостаточно средств',
+        403: 'Провайдер отказал в доступе',
+        404: 'Модель или сервер недоступны'
+      };
+      let description = labels[status] || `Модель не ответила (код ${status})`;
+      if (status === 429) {
+        description = accountLimit ? `Исчерпан лимит запросов ${service} для аккаунта или ключа.`
+          : upstream ? 'Провайдер модели ограничил запросы. Можно повторить ответ чуть позже.'
+          : `${service} временно ограничил запросы. Можно повторить ответ чуть позже.`;
+      } else if (status === 503 && upstream) description = 'Провайдер модели временно недоступен.';
+      if (status === 429 && /^\d+$/.test(retryAfter || '') && Number(retryAfter) > 0) {
+        description += ` Повтор — примерно через ${Math.max(1, Math.ceil(Number(retryAfter) / 60))} мин.`;
+      }
+      return Object.assign(new Error(description), { status, upstream, accountLimit, retryAfter });
+    }
+
     async function requestChat(route, messages, { task, web, initiative }) {
       const body = { model: route.model, messages, max_tokens: task === 'complex' ? 4096 : initiative ? 440 : 1800 };
       if (web && state.config.allowPaidAi !== false) {
         body.tools = [{ type: route.provider + ':web_search', parameters: { max_results: 4 } }];
       }
-      return requestModel(route, 'chat/completions', body, task, initiative);
+      try {
+        return await requestModel(route, 'chat/completions', body, task, initiative);
+      } catch (err) {
+        const temporary = (err.status === 429 || err.status === 503) && err.upstream && !err.accountLimit && !err.retryAfter;
+        if (initiative || body.tools || !temporary || !isFreeRoute(route)) throw err;
+        // A provider can throttle a model independently of the account-wide free quota.
+        // Generate at most once more, with an explicitly free route.
+        const freeGemma = task === 'complex' ? 'google/gemma-4-31b-it:free' : 'google/gemma-4-26b-a4b-it:free';
+        const model = route.model === 'openrouter/free' ? freeGemma : 'openrouter/free';
+        showTypingStatus('Пробую другую бесплатную модель…');
+        return requestModel({ ...route, model }, 'chat/completions', { ...body, model }, task, initiative);
+      }
     }
 
     async function requestModel(route, path, body, task, initiative = false) {
@@ -3696,11 +3774,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         body: JSON.stringify(viaServer ? { path, body } : body)
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        const labels = { 401: 'Ключ или код доступа не принят', 402: 'Недостаточно средств', 403: 'Провайдер отказал в доступе', 404: 'Модель или сервер недоступны', 429: 'Достигнут лимит запросов' };
-        const description = String(data.error?.message || data.error || '').slice(0, 130);
-        throw new Error((labels[res.status] || `Ошибка провайдера (${res.status})`) + (description ? ': ' + description : ''));
-      }
+      if (!res.ok || data.error) throw modelRequestError(res, data, route);
       recordModelUsage(task, route, data.usage);
       return data;
     }
