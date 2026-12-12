@@ -1325,7 +1325,7 @@ alter table public.naoya_state disable row level security;</div>
   <div id="toast" class="toast-banner"></div>
 
   <script src="memory.js"></script>
-  <script src="naoya-web.js?v=image-discovery"></script>
+  <script src="naoya-web.js?v=distinct-images"></script>
   <script>
     const LEGACY_PORTRAIT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
@@ -2249,7 +2249,7 @@ alter table public.naoya_state disable row level security;</div>
           const rg = document.createElement('button');
           rg.type = 'button';
           rg.className = 'regen-link';
-          rg.textContent = 'Перегенерировать';
+          rg.textContent = lastTurnHasWebImage(branch, branch.messages.findLastIndex(message => message.role === 'user')) ? 'Другую картинку' : 'Перегенерировать';
           rg.onclick = () => regenerateLastReply();
           meta.appendChild(rg);
         }
@@ -2494,7 +2494,7 @@ alter table public.naoya_state disable row level security;</div>
       if (label) label.textContent = 'Поиск картинок · ' + status;
     }
 
-    async function executeAiActions(actions, branch = getActiveBranch(), sourceId = '', webSources = []) {
+    async function executeAiActions(actions, branch = getActiveBranch(), sourceId = '', webSources = [], seenImages = []) {
       if (!Array.isArray(actions) || !actions.length) return;
       let chCal = false, chTr = false;
       const confirmations = [];
@@ -2586,16 +2586,21 @@ alter table public.naoya_state disable row level security;</div>
           }
           const query = String(act.query).slice(0, 500);
           const discoveryQuery = typeof act.searchQuery === 'string' && act.searchQuery.trim() ? act.searchQuery.trim() : query;
-          const [pageImages, memeImages] = await Promise.all([
+          const isNaoyaMeme = !gifOnly && act.memeTopic === 'Naoya Zenin';
+          const [pageImages, memeImages, gallery] = await Promise.all([
             NaoyaWeb.findPageImages(webSources, discoveryQuery, { gifOnly }),
-            !gifOnly && act.memeTopic ? NaoyaWeb.findMemeImages(act.memeTopic) : []
+            !gifOnly && act.memeTopic ? NaoyaWeb.findMemeImages(act.memeTopic) : [],
+            isNaoyaMeme && seenImages.length ? NaoyaWeb.findNaoyaGallery() : []
           ]);
-          const fallback = !gifOnly && act.memeTopic === 'Naoya Zenin' ? NAOYA_MEME_SOURCES : [];
-          const candidates = [...new Map([...memeImages, ...pageImages, ...fallback].map(candidate => [candidate.url, candidate])).values()];
-          if (candidates.length < 3 && !memeImages.length && !fallback.length) candidates.push(...await findCommonsImages(discoveryQuery, gifOnly));
+          const fallback = isNaoyaMeme ? NAOYA_MEME_SOURCES : [];
+          let candidates = NaoyaWeb.unseenImages([...memeImages, ...pageImages, ...fallback, ...gallery], seenImages);
+          if (candidates.length < 3 && !memeImages.length && (!fallback.length || !candidates.length)) {
+            candidates = NaoyaWeb.unseenImages([...candidates, ...await findCommonsImages(discoveryQuery, gifOnly)], seenImages);
+          }
           if (!candidates.length) {
-            if (sourceId) setImageSearchStatus('источники не вернули доступных картинок');
-            if (sourceId) confirmations.push(gifOnly ? 'Поиск не нашёл гифок по этому запросу.' : 'Поиск не нашёл картинок по этому запросу.');
+            if (sourceId) setImageSearchStatus(seenImages.length ? 'новых вариантов в результатах нет' : 'источники не вернули доступных картинок');
+            if (sourceId) confirmations.push(seenImages.length ? 'Других вариантов по этому запросу не нашёл.' :
+              gifOnly ? 'Поиск не нашёл гифок по этому запросу.' : 'Поиск не нашёл картинок по этому запросу.');
             continue;
           }
           let image;
@@ -2613,7 +2618,8 @@ alter table public.naoya_state disable row level security;</div>
           }
           if (sourceId) setImageSearchStatus('кандидатов: ' + Math.min(candidates.length, 4) + '. Модель ' + vision.model + (image ? ' выбрала картинку.' : ' не выбрала подходящий кадр.'));
           if (image) branch.messages.push({ id: newId('img'), role: 'ai', photo: image.url, text: image.caption, ts: Date.now() });
-          else if (sourceId) confirmations.push(gifOnly ? 'Подходящую гифку подтвердить не смог.' : 'Среди найденных картинок я не увидел подходящую.');
+          else if (sourceId) confirmations.push(seenImages.length ? 'Среди новых вариантов не нашёл подходящего.' :
+            gifOnly ? 'Подходящую гифку подтвердить не смог.' : 'Среди найденных картинок я не увидел подходящую.');
         } else if (act.type === 'play_track' && act.query) {
           const tr = state.tracksMeta.find(t => t.name.toLowerCase().includes(String(act.query).toLowerCase())) || state.tracksMeta[0];
           if (tr) await playTrackById(tr.id);
@@ -2676,7 +2682,7 @@ alter table public.naoya_state disable row level security;</div>
       if (!shortRequest.test(phrase)) return null;
       for (const message of earlierUserMessages.slice(-4).reverse()) {
         const kind = NaoyaWeb.requestedMedia(message.text);
-        if (kind === 'image' || kind === 'gif') return { kind, text: message.text };
+        if (kind === 'image' || kind === 'gif') return { kind, text: message.text, message };
         const olderPhrase = message.text.toLowerCase().replace(/ё/g, 'е').trim();
         if (kind || !(shortRequest.test(olderPhrase) ||
             /^(?:(?:ты|ну|и|а)\s+){0,2}(?:говорил что )?(?:проверил|посмотрел|нашел)(?:\s+что[- ]нибудь)?[?.!…]*$/u.test(olderPhrase))) break;
@@ -2741,11 +2747,18 @@ alter table public.naoya_state disable row level security;</div>
       const latestTopics = history.filter(m => m.role === 'user' && m.text && m !== lastUser).slice(-2).map(m => m.text);
       const currentTopic = lastUser?.text || '';
       const context = chatContextNeeds(currentTopic, latestTopics, task, systemHint || opts.syntheticUserTurn, opts.isProactive);
-      const recent = history.slice(-context.history);
+      const recent = (opts.anotherImage ? history.slice(0, history.lastIndexOf(lastUser) + 1) : history).slice(-context.history);
       if (photoMessage && !recent.includes(photoMessage)) recent.unshift(photoMessage);
       const mediaText = !opts.isProactive && !opts.syntheticUserTurn ? lastUser?.text : '';
       const previousVisual = visualFollowUp(mediaText, history.filter(message => message.role === 'user' && message !== lastUser && message.text));
-      const requested = NaoyaWeb.requestedMedia(mediaText) || previousVisual?.kind;
+      const visualOrigin = previousVisual?.message || lastUser;
+      const seenImages = (previousVisual || opts.anotherImage) && visualOrigin
+        ? branch.messages.slice(branch.messages.indexOf(visualOrigin) + 1)
+          .filter(message => message.role === 'ai' && !message.fromNotif)
+          .map(message => NaoyaWeb.publicUrl(message.photo)).filter(Boolean)
+        : [];
+      const requested = NaoyaWeb.requestedMedia(mediaText) || previousVisual?.kind ||
+        (opts.anotherImage && (NaoyaWeb.isGif(seenImages.at(-1)) ? 'gif' : 'image'));
       const visualText = previousVisual ? previousVisual.text + '\nУточнение Кави: ' + mediaText : mediaText;
       const localGif = requested === 'gif' && gifs.length > 0 && !/(?:найди|поищи|в интернете|из интернета|в сети)/i.test(visualText);
       if ((requested === 'image' || requested === 'gif' && !localGif) && state.config.webLinks === false) {
@@ -2761,8 +2774,10 @@ alter table public.naoya_state disable row level security;</div>
         !/(?:надпис|текст(?:ом)?|конкретн|сцен[ау]|кадр с |цитат|брызг|сперм|бел[а-я]+ жидк|кров[а-я]*)/iu.test(visualText);
       if (wantsAnyNaoyaMeme) {
         const notes = await executeAiActions([{
-          type: 'find_image', query: visualText + selfReference, searchQuery: 'Naoya Zenin', memeTopic: 'Naoya Zenin'
-        }], branch, lastUser?.id, extractUrlsFromText(visualText));
+          type: 'find_image', query: visualText + selfReference +
+            (/стикер/iu.test(visualText) ? '\nДля стикера предпочти смешное или выразительное лицо либо жест обычному портрету.' : ''),
+          searchQuery: 'Naoya Zenin', memeTopic: 'Naoya Zenin'
+        }], branch, lastUser?.id, extractUrlsFromText(visualText), seenImages);
         if (replyTarget?.replyError) {
           delete replyTarget.replyError;
           replyTarget.updatedAt = Date.now();
@@ -2942,7 +2957,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
 
         if (Array.isArray(parsed.actions) && parsed.actions.length) {
           const actions = opts.isProactive || opts.replay ? parsed.actions.filter(a => ['send_sticker', ...(opts.replay ? [] : ['find_image', 'find_gif'])].includes(a?.type)) : parsed.actions;
-          const confirmations = await executeAiActions(actions, branch, opts.isProactive ? '' : lastUser?.id, imageSources);
+          const confirmations = await executeAiActions(actions, branch, opts.isProactive ? '' : lastUser?.id, imageSources, seenImages);
           if (confirmations?.length) {
             branch.messages.push({ id: newId('a'), role: 'ai', text: confirmations.join(' '), ts: Date.now() });
             if (actions.some(a => ['add_calendar', 'update_calendar', 'complete_calendar'].includes(a?.type)) && trackedUndo?.collection === 'calendar') {
@@ -4121,7 +4136,23 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       } finally { hideTypingStatus(); isAiBusy = false; }
     }
     async function continueAiThought() { if (isAiBusy) return; state.lastUserInteractionTs = Date.now(); await fetchAiReply('Продолжи мысль в 1–2 коротких сообщениях или предложи более лёгкий путь.', { syntheticUserTurn: '(продолжай)' }); }
-    async function regenerateLastReply() { const branch = getActiveBranch(); while (branch.messages.length && branch.messages[branch.messages.length - 1].role === 'ai') branch.messages.pop(); bumpRevisionAndSave(); renderMessages(); await fetchAiReply('', { enableWebSearch: Boolean(branch.messages[branch.messages.length - 1]?.hasWebLink) }); }
+    function lastTurnHasWebImage(branch, lastUserIndex) {
+      return branch.messages.slice(lastUserIndex + 1)
+        .some(message => message.role === 'ai' && !message.fromNotif && NaoyaWeb.publicUrl(message.photo));
+    }
+
+    async function regenerateLastReply() {
+      if (isAiBusy || sendInFlight) return;
+      const branch = getActiveBranch();
+      const lastUserIndex = branch.messages.findLastIndex(message => message.role === 'user');
+      const anotherImage = lastTurnHasWebImage(branch, lastUserIndex);
+      if (!anotherImage) {
+        while (branch.messages.at(-1)?.role === 'ai') branch.messages.pop();
+        bumpRevisionAndSave();
+        renderMessages();
+      }
+      await fetchAiReply('', { branch, anotherImage, enableWebSearch: Boolean(branch.messages[lastUserIndex]?.hasWebLink) });
+    }
 
     async function interactHero(type) {
       if (isAiBusy) return; state.lastUserInteractionTs = Date.now();
