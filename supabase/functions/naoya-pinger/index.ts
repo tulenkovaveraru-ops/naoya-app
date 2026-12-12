@@ -47,11 +47,34 @@ async function getAccessToken(sa: any): Promise<string> {
 }
 
 async function sendFcm(accessToken: string, projectId: string, token: string, title: string, body: string, inboxId: string) {
+  const submittedAt = Date.now();
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: { token, notification: { title, body }, data: { kind: 'inbox', inboxId }, android: { priority: 'HIGH', notification: { channel_id: CHANNEL } } } })
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ message: {
+      token, notification: { title, body },
+      data: { kind: 'inbox', inboxId, submittedAt: String(submittedAt) },
+      android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: CHANNEL, tag: inboxId } }
+    } })
   });
-  return { ok: r.ok, status: r.status, text: r.ok ? '' : await r.text() };
+  const result = await r.json().catch(() => null);
+  const errorCode = result?.error?.details?.find((detail: { errorCode?: string }) => detail.errorCode)?.errorCode;
+  return { ok: r.ok, status: r.status, errorCode, submittedAt, acceptedAt: Date.now() };
+}
+
+function localClock(digest: any, time: number) {
+  if (digest?.timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: digest.timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(new Date(time));
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      return { day: `${values.year}-${values.month}-${values.day}`, hour: Number(values.hour), minute: Number(values.minute) };
+    } catch { /* Older devices may only report a numeric offset. */ }
+  }
+  const local = new Date(time + (Number(digest?.tzOffsetMin) || 0) * 60000);
+  return { day: local.toISOString().slice(0, 10), hour: local.getUTCHours(), minute: local.getUTCMinutes() };
 }
 
 // Решение «писать или нет». Пустая строка = можно писать.
@@ -66,7 +89,7 @@ function inQuiet(h: number, spec: string): boolean {
 function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: number, rnd = Math.random(), quiet = env('QUIET_HOURS')): string {
   if (!digest) return 'нет сводки от приложения';
   if (digest.proactive === false) return 'выключено в приложении';
-  const h = new Date(nowMs + (Number(digest.tzOffsetMin) || 0) * 60000).getUTCHours();
+  const h = localClock(digest, nowMs).hour;
   if (inQuiet(h, quiet)) return 'тихие часы';
   if (nowMs - (Number(digest.lastUserTs) || 0) < USER_ACTIVE_MIN * 60000) return 'она сейчас в приложении';
   if (nowMs - lastPingMs < MIN_GAP_H * 3600000) return 'недавно уже писал';
@@ -85,9 +108,9 @@ function parseModelReply(raw: string): { text: string; sticker: string } {
 }
 
 async function generate(d: any, nowMs: number) {
-  const local = new Date(nowMs + (Number(d.tzOffsetMin) || 0) * 60000);
-  const hhmm = `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}`;
-  const sys = `${d.persona || ''}\n\nСЕЙЧАС: ты сам пишешь ПЕРВЫМ, она тебе не писала. Напиши ОДНО короткое сообщение (до 220 символов), как парень в мессенджере: по делу или живая мысль от себя, без «как дела?» и шаблонных приветствий. Без ролевых звёздочек и скобок.\nФормат ответа: ТОЛЬКО JSON {"text":"...","sticker":"тег из списка или пустая строка"}. Стикер добавляй примерно в каждом третьем сообщении и только если тег подходит. Теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
+  const local = localClock(d, nowMs);
+  const hhmm = `${String(local.hour).padStart(2, '0')}:${String(local.minute).padStart(2, '0')}`;
+  const sys = `${d.persona || ''}\n\nСЕЙЧАС: ты сам пишешь ПЕРВЫМ, она тебе не писала. Напиши ОДНО короткое сообщение (до 220 символов), как парень в мессенджере: по делу или живая мысль от себя, без «как дела?» и шаблонных приветствий. Без ролевых звёздочек и скобок.\nФормат ответа: ТОЛЬКО JSON {"text":"...","sticker":"тег из списка или пустая строка"}. Можешь отправить только подходящий стикер без текста. Если повода написать нет, оставь оба поля пустыми. Не повторяй недавние реплики или обращения. Теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
   const lines = [
     `Время у неё: ${hhmm}`,
     `Планы сегодня: ${(d.plansToday || []).join('; ') || 'нет'}`,
@@ -96,12 +119,22 @@ async function generate(d: any, nowMs: number) {
     `Шаги: ${d.steps ?? 0}. Состояние Наои: ${JSON.stringify(d.stats || {})}`,
     'Последние сообщения:', ...(d.recent || []).map((m: any) => `${m.r === 'u' ? 'она' : 'ты'}: ${m.t}`)
   ];
-  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + env('OPENROUTER_API_KEY'), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: d.model || 'deepseek/deepseek-chat', temperature: 0.9, max_tokens: 300, messages: [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }] })
+  const provider = env('NAOYA_BACKGROUND_PROVIDER') || 'openrouter';
+  const model = env('NAOYA_BACKGROUND_MODEL') || (provider === 'aitunnel' ? 'deepseek-chat-v3-0324' : 'deepseek/deepseek-chat');
+  if (d.allowPaidAi === false && !(provider === 'openrouter' && model.endsWith(':free'))) {
+    return { text: '', sticker: '' };
+  }
+  const apiKey = env(provider === 'aitunnel' ? 'AITUNNEL_API_KEY' : 'OPENROUTER_API_KEY');
+  if (!apiKey) throw new Error('background model key missing');
+  const endpoint = provider === 'aitunnel' ? 'https://api.aitunnel.ru/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+  const r = await fetch(endpoint, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(30_000),
+    body: JSON.stringify({ model, max_tokens: 300, messages: [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }] })
   });
   const data = await r.json();
-  if (!r.ok) throw new Error('OpenRouter: ' + (data?.error?.message || r.status));
+  if (!r.ok) throw new Error('background model HTTP ' + r.status);
+  console.info(JSON.stringify({ event: 'naoya_model_usage', task: 'initiative', provider, model, tokens: data.usage?.total_tokens, cost: data.usage?.cost }));
   return parseModelReply(data?.choices?.[0]?.message?.content || '');
 }
 
@@ -118,28 +151,37 @@ async function handler(req: Request): Promise<Response> {
     if (!tokens.length) return json({ sent: 0, reason: 'нет зарегистрированных телефонов' });
     const nowMs = Date.now();
     if (!force) {
-      const tz = (Number(digest?.tzOffsetMin) || 0) * 60000, loc = new Date(nowMs + tz);
-      const dayStart = Date.UTC(loc.getUTCFullYear(), loc.getUTCMonth(), loc.getUTCDate()) - tz;
-      const todays = await get(`naoya_inbox?created_at=gte.${new Date(dayStart).toISOString()}&select=created_at&order=created_at.desc`);
-      const last = todays[0] ? Date.parse(todays[0].created_at) : 0;
-      const lastAny = last || (await get('naoya_inbox?select=created_at&order=created_at.desc&limit=1'))[0]?.created_at;
-      const reason = shouldPing(digest, nowMs, last || (lastAny ? Date.parse(lastAny) : 0), todays.length);
+      const localDay = localClock(digest, nowMs).day;
+      const recent = await get(`naoya_inbox?created_at=gte.${new Date(nowMs - 36 * 3600000).toISOString()}&select=created_at&kind=eq.ping&order=created_at.desc`);
+      const todays = recent.filter((row: { created_at: string }) => localClock(digest, Date.parse(row.created_at)).day === localDay);
+      const last = recent[0] ? Date.parse(recent[0].created_at) : 0;
+      const reason = shouldPing(digest, nowMs, last, todays.length);
       if (reason) return json({ sent: 0, reason });
     } else if (!digest) return json({ sent: 0, reason: 'нет сводки от приложения: открой приложение хотя бы раз' });
 
     const msg = await generate(digest, nowMs);
-    if (!msg.text) return json({ sent: 0, reason: 'модель вернула пустой текст' });
+    if (msg.sticker && !(digest.stickers || []).includes(msg.sticker)) msg.sticker = '';
+    if (!msg.text && !msg.sticker) return json({ sent: 0, reason: 'модель решила пропустить сообщение' });
     const ins = await fetch(`${SB_URL}/rest/v1/naoya_inbox`, { method: 'POST', headers: sbH({ Prefer: 'return=representation' }), body: JSON.stringify({ text: msg.text, sticker: msg.sticker || null, kind: 'ping' }) });
     if (!ins.ok) throw new Error('не удалось сохранить сообщение: ' + ins.status);
-    const inboxId = (await ins.json())[0].id;
+    const saved = (await ins.json())[0];
+    const inboxId = String(saved.id);
+    console.info(JSON.stringify({ event: 'naoya_inbox_saved', inboxId, createdAt: saved.created_at }));
 
     const sa = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
     const access = await getAccessToken(sa);
-    let sent = 0; const dead: string[] = [];
-    for (const t of tokens) {
-      const r = await sendFcm(access, sa.project_id, t, digest.name || 'Наоя', msg.text, inboxId);
-      if (r.ok) sent++; else if (r.status === 404 || /UNREGISTERED|not a valid FCM registration token/i.test(r.text)) dead.push(t);
-    }
+    const attempts = await Promise.all(tokens.map(async token => {
+      try {
+        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || 'Прислал стикер', inboxId);
+        console.info(JSON.stringify({ event: 'naoya_push_result', inboxId, ...result }));
+        return { token, ok: result.ok, dead: result.errorCode === 'UNREGISTERED' };
+      } catch {
+        console.warn(JSON.stringify({ event: 'naoya_push_error', inboxId, at: Date.now() }));
+        return { token, ok: false, dead: false };
+      }
+    }));
+    const sent = attempts.filter(item => item.ok).length;
+    const dead = attempts.filter(item => item.dead).map(item => item.token);
     for (const t of dead) await fetch(`${SB_URL}/rest/v1/naoya_devices?token=eq.${encodeURIComponent(t)}`, { method: 'DELETE', headers: sbH() });
     return json({ sent, removedDeadTokens: dead.length, text: msg.text, sticker: msg.sticker });
   } catch (e) {
