@@ -166,8 +166,10 @@ body.pal-04 {
 .pal-04 .top-header { padding: 0; }
 
 .pal-04 .header-card {
-  display: block;
-  height: clamp(116px, 30vw, 150px);
+  display: grid;
+  grid-template-columns: 55% 1fr;
+  align-items: stretch;
+  min-height: clamp(116px, 30vw, 150px);
   border: 0;
   border-radius: 0;
   padding: 0;
@@ -201,8 +203,20 @@ body.pal-04 {
 }
 
 .pal-04 .header-card .online-dot { display: none; }
-.pal-04 .header-info { position: absolute; inset: 0 45% 0 12px; pointer-events: none; }
-.pal-04 .name-row { display: block; position: absolute; top: 5%; left: 1%; max-width: 100%; }
+.pal-04 .header-info {
+  position: relative;
+  grid-column: 1;
+  gap: 5px;
+  justify-content: space-between;
+  padding: 6px 0 9px 12px;
+  pointer-events: none;
+}
+.pal-04 .name-row {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  min-width: 0;
+}
 
 .pal-04 .char-name {
   display: block;
@@ -223,12 +237,17 @@ body.pal-04 {
   white-space: nowrap;
 }
 
-.pal-04 .emotion-badge { margin-top: 4px; background: #382119; color: #fff0d3; }
-.pal-04 .status-line {
-  position: absolute;
-  left: 0;
-  bottom: 14px;
+.pal-04 .emotion-badge {
   max-width: 100%;
+  overflow-wrap: anywhere;
+  background: #382119;
+  color: #fff0d3;
+}
+.pal-04 .status-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 4px;
+  min-width: 0;
   color: #fff2d6;
   font-weight: 700;
   text-shadow: 1px 1px 2px #32170e;
@@ -236,7 +255,7 @@ body.pal-04 {
 }
 
 .pal-04 #weather-header-text { overflow: hidden; text-overflow: ellipsis; }
-.pal-04 .cloud-pill { text-shadow: none; }
+.pal-04 .cloud-pill { white-space: nowrap; text-shadow: none; }
 .pal-04 .cloud-pill .ui-art { width: 15px; height: 12px; }
 
 .pal-04 .header-actions {
