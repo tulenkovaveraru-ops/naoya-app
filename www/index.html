@@ -1269,6 +1269,7 @@
           <div id="cfg-model-routes"></div>
           <label class="toggle-row"><span>Разрешить платные запросы к выбранным моделям</span><input type="checkbox" id="cfg-paid-ai" /></label>
           <div id="cfg-model-usage"></div>
+          <div id="cfg-image-search-status" style="font-size:11.5px; margin-top:6px" role="status"></div>
         </div>
 
         <!-- 7. ОБЛАКО SUPABASE -->
@@ -2482,6 +2483,17 @@ alter table public.naoya_state disable row level security;</div>
       return best || null;
     }
 
+    const NAOYA_MEME_SOURCES = [
+      { url: 'https://i.kym-cdn.com/entries/icons/original/000/056/116/naoya_flipping_hair.png', source: 'https://knowyourmeme.com/memes/naoya-hair-flip' },
+      { url: 'https://i.kym-cdn.com/photos/images/newsfeed/003/201/748/c85.jpeg', source: 'https://knowyourmeme.com/photos/3201748-naoya-hair-flip' }
+    ];
+
+    function setImageSearchStatus(status) {
+      state.config.lastImageSearch = status;
+      const label = document.getElementById('cfg-image-search-status');
+      if (label) label.textContent = 'Поиск картинок · ' + status;
+    }
+
     async function executeAiActions(actions, branch = getActiveBranch(), sourceId = '', webSources = []) {
       if (!Array.isArray(actions) || !actions.length) return;
       let chCal = false, chTr = false;
@@ -2568,6 +2580,7 @@ alter table public.naoya_state disable row level security;</div>
           const gifOnly = act.type === 'find_gif';
           const vision = selectedRoute('vision');
           if (!routeAvailable(vision)) {
+            if (sourceId) setImageSearchStatus('модель «Просмотр фото» недоступна');
             if (sourceId) confirmations.push('Чтобы я мог проверить находку, выбери доступную модель в «Просмотр фото».');
             continue;
           }
@@ -2577,9 +2590,11 @@ alter table public.naoya_state disable row level security;</div>
             NaoyaWeb.findPageImages(webSources, discoveryQuery, { gifOnly }),
             !gifOnly && act.memeTopic ? NaoyaWeb.findMemeImages(act.memeTopic) : []
           ]);
-          const candidates = [...new Map([...memeImages, ...pageImages].map(candidate => [candidate.url, candidate])).values()];
-          if (candidates.length < 3 && !memeImages.length) candidates.push(...await findCommonsImages(discoveryQuery, gifOnly));
+          const fallback = !gifOnly && act.memeTopic === 'Naoya Zenin' ? NAOYA_MEME_SOURCES : [];
+          const candidates = [...new Map([...memeImages, ...pageImages, ...fallback].map(candidate => [candidate.url, candidate])).values()];
+          if (candidates.length < 3 && !memeImages.length && !fallback.length) candidates.push(...await findCommonsImages(discoveryQuery, gifOnly));
           if (!candidates.length) {
+            if (sourceId) setImageSearchStatus('источники не вернули доступных картинок');
             if (sourceId) confirmations.push(gifOnly ? 'Поиск не нашёл гифок по этому запросу.' : 'Поиск не нашёл картинок по этому запросу.');
             continue;
           }
@@ -2591,10 +2606,12 @@ alter table public.naoya_state disable row level security;</div>
               }, 'vision', !sourceId);
               return result.choices?.[0]?.message?.content;
             }, url => gifFrames(url, 2));
-          } catch (_) {
-            if (sourceId) confirmations.push('Модель просмотра фото временно не отвечает. Можешь повторить запрос.');
+          } catch (error) {
+            if (sourceId) setImageSearchStatus('кандидатов: ' + Math.min(candidates.length, 4) + '. Модель ' + vision.model + ' · ' + error.message);
+            if (sourceId) confirmations.push('Модель просмотра фото не смогла проверить найденные картинки: ' + error.message);
             continue;
           }
+          if (sourceId) setImageSearchStatus('кандидатов: ' + Math.min(candidates.length, 4) + '. Модель ' + vision.model + (image ? ' выбрала картинку.' : ' не выбрала подходящий кадр.'));
           if (image) branch.messages.push({ id: newId('img'), role: 'ai', photo: image.url, text: image.caption, ts: Date.now() });
           else if (sourceId) confirmations.push(gifOnly ? 'Подходящую гифку подтвердить не смог.' : 'Среди найденных картинок я не увидел подходящую.');
         } else if (act.type === 'play_track' && act.query) {
@@ -2722,6 +2739,21 @@ alter table public.naoya_state disable row level security;</div>
       const visualRequest = mediaRequest === 'image' || mediaRequest === 'gif';
       const aboutNaoya = visualRequest && /(?:с(?:о)? (?:самим )?(?:собой|тобой)|себя|про тебя|тво(?:ё|е) (?:лицо|фото))/iu.test(visualText);
       const selfReference = aboutNaoya ? '\nДля поиска по этому запросу: Наоя Дзэнин (Naoya Zenin), Jujutsu Kaisen.' : '';
+      const wantsAnyNaoyaMeme = aboutNaoya && mediaRequest === 'image' &&
+        /мем/iu.test(visualText) && /(?:какие[- ](?:то|нибудь)|какую[- ](?:то|нибудь)|на твой вкус|тебе понравится)/iu.test(visualText) &&
+        !/(?:надпис|текст(?:ом)?|конкретн|сцен[ау]|кадр с |цитат|брызг|сперм|бел[а-я]+ жидк|кров[а-я]*)/iu.test(visualText);
+      if (wantsAnyNaoyaMeme) {
+        const notes = await executeAiActions([{
+          type: 'find_image', query: visualText + selfReference, searchQuery: 'Naoya Zenin', memeTopic: 'Naoya Zenin'
+        }], branch, lastUser?.id, extractUrlsFromText(visualText));
+        if (replyTarget?.replyError) {
+          delete replyTarget.replyError;
+          replyTarget.updatedAt = Date.now();
+        }
+        if (notes?.length) branch.messages.push({ id: newId('a'), role: 'ai', text: notes.join(' '), ts: Date.now() });
+        bumpRevisionAndSave();
+        return;
+      }
       const archiveSummary = formatMemoriesForPrompt(selectMemories(currentTopic, latestTopics.join(' '))) || 'подходящих записей нет';
 
       const totalKcal = getTodayKcal();
@@ -3883,6 +3915,11 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
     }
 
     function renderModelUsage() {
+      const imageSearch = document.getElementById('cfg-image-search-status');
+      if (imageSearch) {
+        const last = state.config.lastImageSearch;
+        imageSearch.textContent = 'Поиск картинок · ' + (last || 'модель просмотра: ' + (selectedRoute('vision').model || 'не выбрана'));
+      }
       const usage = state.config.modelUsage || {};
       document.getElementById('cfg-model-usage').textContent = Object.entries(usage)
         .map(([key, v]) => `${key}: ${v.requests} зап., ${v.tokens} ток. · ${v.priced ? (key.endsWith('aitunnel') ? (v.rub || 0).toFixed(3) + ' ₽' : '$' + v.usd.toFixed(5)) : 'сумма не передана'}`)
