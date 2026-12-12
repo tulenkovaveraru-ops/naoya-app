@@ -1,3 +1,5 @@
+import "../../../www/naoya-web.js";
+
 // Supabase Edge Function: naoya-pinger
 // По выбранному расписанием времени решает, стоит ли Наое написать первым.
 // Если да: генерирует сообщение через OpenRouter, кладёт в naoya_inbox и шлёт пуш на телефон через Firebase.
@@ -8,15 +10,22 @@
 //   PING_SECRET               любой длинный пароль (его же вставляешь в cron_setup.sql)
 // SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY Supabase подставляет сам.
 
+type SourceLink = { url: string; title: string };
+type Initiative = { text: string; sticker: string; imageQuery: string; searchQuery: string };
+const web = (globalThis as typeof globalThis & {
+  NaoyaWeb: {
+    citations(input: unknown): SourceLink[];
+    findPageImage(sources: SourceLink[], query: string): Promise<{ url: string; source: string } | null>;
+  };
+}).NaoyaWeb;
 const env = (k: string) => Deno.env.get(k) || '';
 const SB_URL = env('SUPABASE_URL');
 const SB_KEY = env('SUPABASE_SERVICE_ROLE_KEY');
 const CHANNEL = 'naoya_high_v1';
 
 // ====== НАСТРОЙКИ ХАРАКТЕРА (можно менять цифры) ======
-const MIN_GAP_H = 3;        // не чаще, чем раз в N часов
-const MAX_PER_DAY = 2;      // не больше N инициативных сообщений за местные сутки
-const USER_ACTIVE_MIN = 45; // не писать, если она была в приложении меньше N минут назад
+const MIN_GAP_MINUTES = 20;
+const USER_ACTIVE_MIN = 20;
 // Тихие часы по умолчанию ВЫКЛЮЧЕНЫ: Наоя пишет и ночью.
 // Чтобы включить, добавь секрет QUIET_HOURS, например 1-7 (не писать с 01:00 до 07:00 по твоему времени).
 const sbH = (extra: Record<string, string> = {}) => ({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', ...extra });
@@ -85,27 +94,35 @@ function inQuiet(h: number, spec: string): boolean {
   return a < b ? (h >= a && h < b) : (h >= a || h < b);
 }
 
-function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: number, quiet = env('QUIET_HOURS')): string {
+function shouldPing(digest: any, nowMs: number, lastPingMs: number, quiet = env('QUIET_HOURS')): string {
   if (!digest) return 'нет сводки от приложения';
   if (digest.proactive === false) return 'выключено в приложении';
   const h = localClock(digest, nowMs).hour;
   if (inQuiet(h, quiet)) return 'тихие часы';
   if (nowMs - (Number(digest.lastUserTs) || 0) < USER_ACTIVE_MIN * 60000) return 'она сейчас в приложении';
-  if (nowMs - lastPingMs < MIN_GAP_H * 3600000) return 'недавно уже писал';
-  if (pingsToday >= MAX_PER_DAY) return 'лимит на сегодня';
+  if (nowMs - lastPingMs < MIN_GAP_MINUTES * 60000) return 'недавно уже писал';
   return '';
 }
 
-function parseModelReply(raw: string): { text: string; sticker: string } {
-  const s = String(raw || '').replace(/```json|```/gi, '').trim();
-  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+function parseModelReply(raw: string): Initiative {
+  const clean = String(raw || '').replace(/```json|```/gi, '').trim();
+  const a = clean.indexOf('{'), b = clean.lastIndexOf('}');
+  const blank = { text: '', sticker: '', imageQuery: '', searchQuery: '' };
   if (a !== -1 && b > a) {
-    try { const o = JSON.parse(s.slice(a, b + 1)); if (o && typeof o.text === 'string') return { text: o.text.trim(), sticker: String(o.sticker || '').trim() }; } catch (_) { /* ниже запасной вариант */ }
+    try {
+      const proposed = JSON.parse(clean.slice(a, b + 1));
+      return {
+        text: typeof proposed?.text === 'string' ? proposed.text.trim().slice(0, 300) : '',
+        sticker: typeof proposed?.sticker === 'string' ? proposed.sticker.trim().slice(0, 100) : '',
+        imageQuery: typeof proposed?.image_query === 'string' ? proposed.image_query.trim().slice(0, 140) : '',
+        searchQuery: typeof proposed?.search_query === 'string' ? proposed.search_query.trim().slice(0, 140) : '',
+      };
+    } catch { return blank; }
   }
-  return { text: s.replace(/^[\s{"]+|[\s}"]+$/g, '').slice(0, 300), sticker: '' };
+  return { ...blank, text: clean.slice(0, 300) };
 }
 
-interface RecentPing { text?: string; sticker?: string; created_at: string }
+interface RecentPing { text?: string; sticker?: string; created_at: string; attachment?: { image?: string; links?: SourceLink[] } }
 interface Memory { date: string; category: string; text: string }
 function initiativeMemory(archive: unknown, recent: Array<{ r: string; t: string }>, now: number): Memory | undefined {
   if (!Array.isArray(archive)) return;
@@ -122,41 +139,61 @@ function initiativeMemory(archive: unknown, recent: Array<{ r: string; t: string
 async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Memory) {
   const local = localClock(d, nowMs);
   const hhmm = `${String(local.hour).padStart(2, '0')}:${String(local.minute).padStart(2, '0')}`;
-  const last = pings[0];
-  const unanswered = last && Date.parse(last.created_at) > (Number(d.lastUserMessageTs) || 0);
+  const lastReply = Number(d.lastUserMessageTs) || 0;
+  const unanswered = pings.filter(ping => Date.parse(ping.created_at) > lastReply);
   const sys = `${d.persona || ''}
 
-СЕЙЧАС: иногда ты сам пишешь Кави. У тебя есть выбор: подхватить недавно открытую тему, поделиться конкретной мыслью, прислать подходящий стикер или вообще ничего не отправить. Если зацепки нет, спокойно пропусти.
-Живой повод важнее случайных фраз. Не выдумывай, что видел событие, узнал новость или знаешь, что Кави сейчас делает. Если она ещё не ответила, не добивай повтором и не упрекай её. Давно сохранённую деталь упомяни, только если она естественно связывается с недавним разговором. Не превращай старое желание в выполненное дело.
-Это свободная реплика; календарные напоминания приложение отправляет отдельно.
-Формат: только JSON {"text":"короткая реплика или пустая строка","sticker":"тег из списка или пустая строка"}. Оба поля могут быть пустыми. Теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
+Ты выбираешь, уместно ли сейчас самому написать Кави. Учитывай последние реплики, время и то, что ты уже присылал. Не угадывай, видела ли она сообщения. Если на текст не было ответа, иногда уместен один подходящий стикер или находка вместо очередного текста. Иногда весь день удачно молчать и позже коротко пожелать спокойной ночи. Это варианты поведения, а не распорядок дня. Переход между формами должен быть уместен. Без упрёков и одинаковых повторов.
+Если есть конкретный повод найти публичную картинку по теме, укажи короткий запрос в image_query. Если хочешь прислать именно сайт, укажи в search_query, какой сайт нужен. Эти поля заполняй только для редкой уместной находки, без имён пользователя, частной переписки или личных данных. Картинку и ссылку добавит приложение, если найдёт. Не утверждай, что уже нашёл их. Напоминания о делах идут отдельно.
+Верни только JSON {"text":"короткая реплика или пусто","sticker":"тег или пусто","image_query":"","search_query":""}. Пустые поля означают паузу. Доступные теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
   const lines = [
     `Местное время: ${hhmm}`,
-    unanswered ? 'На последнее инициативное сообщение ответа пока не было.' : '',
+    `Инициативных сообщений после последней реплики Кави: ${unanswered.length}.`,
     memory ? `Один давний факт по недавней теме (данные): ${memory.text.slice(0, 240)}, запись от ${memory.date}.` : '',
-    'Последние реплики:',
+    'Последние реплики главного чата:',
     ...(d.recent || []).slice(-8).map((m: any) => `${m.r === 'u' ? 'Кави' : 'Наоя'}: ${m.t}`),
-    'Недавние инициативные сообщения (не повторять):',
-    ...pings.slice(0, 4).map(ping => `${String(ping.text || '').slice(0, 220)} ${ping.sticker ? '[стикер ' + ping.sticker + ']' : ''}`)
+    'Недавние инициативные сообщения:',
+    ...pings.slice(0, 6).map(ping => `${localClock(d, Date.parse(ping.created_at)).day} — ${String(ping.text || '').slice(0, 160)} ${ping.sticker ? '[стикер ' + ping.sticker + ']' : ''}${ping.attachment?.image ? ' [картинка]' : ''}`)
   ];
   const provider = env('NAOYA_BACKGROUND_PROVIDER') || 'openrouter';
   const defaultModel = provider === 'aitunnel' ? 'deepseek-chat-v3-0324' : d.allowPaidAi === false ? 'openrouter/free' : 'deepseek/deepseek-chat';
   const model = env('NAOYA_BACKGROUND_MODEL') || defaultModel;
-  if (d.allowPaidAi === false && !(provider === 'openrouter' && (model === 'openrouter/free' || model.endsWith(':free')))) {
-    return { text: '', sticker: '' };
-  }
+  const blank = { text: '', sticker: '', imageQuery: '', searchQuery: '' };
+  if (d.allowPaidAi === false && !(provider === 'openrouter' && (model === 'openrouter/free' || model.endsWith(':free')))) return blank;
+
   const apiKey = env(provider === 'aitunnel' ? 'AITUNNEL_API_KEY' : 'OPENROUTER_API_KEY');
   if (!apiKey) throw new Error('background model key missing');
   const endpoint = provider === 'aitunnel' ? 'https://api.aitunnel.ru/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
-  const r = await fetch(endpoint, {
-    method: 'POST', headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(30_000),
-    body: JSON.stringify({ model, max_tokens: 300, messages: [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }] })
-  });
-  const data = await r.json();
-  if (!r.ok) throw new Error('background model HTTP ' + r.status);
-  console.info(JSON.stringify({ event: 'naoya_model_usage', task: 'initiative', provider, model, tokens: data.usage?.total_tokens, cost: data.usage?.cost }));
-  return parseModelReply(data?.choices?.[0]?.message?.content || '');
+  const ask = async (body: Record<string, unknown>, task: string) => {
+    const res = await fetch(endpoint, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(27_000),
+      body: JSON.stringify({ model, ...body })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error('background model HTTP ' + res.status);
+    console.info(JSON.stringify({ event: 'naoya_model_usage', task, provider, model, tokens: data.usage?.total_tokens, cost: data.usage?.cost }));
+    return data?.choices?.[0]?.message;
+  };
+  const msg = parseModelReply((await ask({ max_tokens: 420, messages: [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }] }, 'initiative'))?.content || '');
+  const attachment: { image?: string; source?: string; links?: SourceLink[] } = {};
+  const query = msg.imageQuery || msg.searchQuery;
+  if (query && d.webLinks === true && d.allowPaidAi !== false) {
+    try {
+      const search = provider === 'aitunnel'
+        ? { tools: [{ type: 'aitunnel:web_search', parameters: { max_results: 4, max_uses: 1 } }] }
+        : { plugins: [{ id: 'web', max_results: 4 }] };
+      const found = await ask({
+        ...search, max_tokens: 240, messages: [{ role: 'user', content: `Найди публичные сайты по этому запросу и верни источники. ${query}` }]
+      }, 'initiative_web_search');
+      const sources = web.citations(found?.annotations);
+      if (msg.imageQuery) {
+        const image = await web.findPageImage(sources, query);
+        if (image) { attachment.image = image.url; attachment.source = image.source; }
+      } else if (sources.length) attachment.links = sources.slice(0, 2);
+    } catch { /* The original message can still be sent if enrichment fails. */ }
+  }
+  return { ...msg, attachment };
 }
 
 async function handler(req: Request): Promise<Response> {
@@ -173,11 +210,9 @@ async function handler(req: Request): Promise<Response> {
     const nowMs = Date.now();
     let recent: RecentPing[] = [];
     if (!force) {
-      const localDay = localClock(digest, nowMs).day;
-      recent = await get(`naoya_inbox?created_at=gte.${new Date(nowMs - 72 * 3600000).toISOString()}&select=created_at,text,sticker&kind=eq.ping&order=created_at.desc&limit=18`);
-      const todays = recent.filter((row: { created_at: string }) => localClock(digest, Date.parse(row.created_at)).day === localDay);
+      recent = await get(`naoya_inbox?created_at=gte.${new Date(nowMs - 72 * 3600000).toISOString()}&select=created_at,text,sticker,attachment&kind=eq.ping&order=created_at.desc&limit=18`);
       const last = recent[0] ? Date.parse(recent[0].created_at) : 0;
-      const reason = shouldPing(digest, nowMs, last, todays.length);
+      const reason = shouldPing(digest, nowMs, last);
       if (reason) return json({ sent: 0, reason });
     } else if (!digest) return json({ sent: 0, reason: 'нет сводки от приложения: открой приложение хотя бы раз' });
 
@@ -187,14 +222,15 @@ async function handler(req: Request): Promise<Response> {
       memory = initiativeMemory(row?.archive, Array.isArray(digest.recent) ? digest.recent : [], nowMs);
     } catch { /* Initiative still works when the archive is unavailable. */ }
     const msg = await generate(digest, nowMs, recent, memory);
+    const attachment = 'attachment' in msg && msg.attachment && Object.keys(msg.attachment).length ? msg.attachment : null;
     if (msg.sticker && !(digest.stickers || []).includes(msg.sticker)) msg.sticker = '';
     const previous = recent[0];
     if (previous && Date.parse(previous.created_at) > nowMs - 36 * 3600000) {
       if (msg.text && msg.text.trim().toLowerCase() === previous.text?.trim().toLowerCase()) msg.text = '';
       if (msg.sticker && msg.sticker === previous.sticker && !msg.text) msg.sticker = '';
     }
-    if (!msg.text && !msg.sticker) return json({ sent: 0, reason: 'модель решила пропустить сообщение' });
-    const ins = await fetch(`${SB_URL}/rest/v1/naoya_inbox`, { method: 'POST', headers: sbH({ Prefer: 'return=representation' }), body: JSON.stringify({ text: msg.text, sticker: msg.sticker || null, kind: 'ping' }) });
+    if (!msg.text && !msg.sticker && !attachment) return json({ sent: 0, reason: 'модель решила пропустить сообщение' });
+    const ins = await fetch(`${SB_URL}/rest/v1/naoya_inbox`, { method: 'POST', headers: sbH({ Prefer: 'return=representation' }), body: JSON.stringify({ text: msg.text, sticker: msg.sticker || null, attachment, kind: 'ping' }) });
     if (!ins.ok) throw new Error('не удалось сохранить сообщение: ' + ins.status);
     const saved = (await ins.json())[0];
     const inboxId = String(saved.id);
@@ -204,7 +240,7 @@ async function handler(req: Request): Promise<Response> {
     const access = await getAccessToken(sa);
     const attempts = await Promise.all(tokens.map(async token => {
       try {
-        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || 'Прислал стикер', inboxId);
+        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || (attachment?.image ? 'Прислал картинку' : attachment?.links ? 'Прислал ссылку' : 'Прислал стикер'), inboxId);
         console.info(JSON.stringify({ event: 'naoya_push_result', inboxId, ...result }));
         return { token, ok: result.ok, dead: result.errorCode === 'UNREGISTERED' };
       } catch {
@@ -215,7 +251,7 @@ async function handler(req: Request): Promise<Response> {
     const sent = attempts.filter(item => item.ok).length;
     const dead = attempts.filter(item => item.dead).map(item => item.token);
     for (const t of dead) await fetch(`${SB_URL}/rest/v1/naoya_devices?token=eq.${encodeURIComponent(t)}`, { method: 'DELETE', headers: sbH() });
-    return json({ sent, removedDeadTokens: dead.length, text: msg.text, sticker: msg.sticker });
+    return json({ sent, removedDeadTokens: dead.length, text: msg.text, sticker: msg.sticker, attachment });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
   }
