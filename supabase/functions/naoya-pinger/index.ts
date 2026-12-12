@@ -1,5 +1,5 @@
 // Supabase Edge Function: naoya-pinger
-// Раз в 20 минут (по расписанию) решает, стоит ли Наое написать первым.
+// По выбранному расписанием времени решает, стоит ли Наое написать первым.
 // Если да: генерирует сообщение через OpenRouter, кладёт в naoya_inbox и шлёт пуш на телефон через Firebase.
 //
 // Секреты (Edge Functions -> Secrets):
@@ -15,8 +15,7 @@ const CHANNEL = 'naoya_high_v1';
 
 // ====== НАСТРОЙКИ ХАРАКТЕРА (можно менять цифры) ======
 const MIN_GAP_H = 3;        // не чаще, чем раз в N часов
-const MAX_PER_DAY = 4;      // не больше N сообщений за сутки
-const CHANCE = 0.35;        // шанс написать при каждой проверке (проверка раз в 20 минут)
+const MAX_PER_DAY = 2;      // не больше N инициативных сообщений за местные сутки
 const USER_ACTIVE_MIN = 45; // не писать, если она была в приложении меньше N минут назад
 // Тихие часы по умолчанию ВЫКЛЮЧЕНЫ: Наоя пишет и ночью.
 // Чтобы включить, добавь секрет QUIET_HOURS, например 1-7 (не писать с 01:00 до 07:00 по твоему времени).
@@ -86,7 +85,7 @@ function inQuiet(h: number, spec: string): boolean {
   return a < b ? (h >= a && h < b) : (h >= a || h < b);
 }
 
-function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: number, rnd = Math.random(), quiet = env('QUIET_HOURS')): string {
+function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: number, quiet = env('QUIET_HOURS')): string {
   if (!digest) return 'нет сводки от приложения';
   if (digest.proactive === false) return 'выключено в приложении';
   const h = localClock(digest, nowMs).hour;
@@ -94,7 +93,6 @@ function shouldPing(digest: any, nowMs: number, lastPingMs: number, pingsToday: 
   if (nowMs - (Number(digest.lastUserTs) || 0) < USER_ACTIVE_MIN * 60000) return 'она сейчас в приложении';
   if (nowMs - lastPingMs < MIN_GAP_H * 3600000) return 'недавно уже писал';
   if (pingsToday >= MAX_PER_DAY) return 'лимит на сегодня';
-  if (rnd > CHANCE) return 'не в этот раз';
   return '';
 }
 
@@ -107,21 +105,44 @@ function parseModelReply(raw: string): { text: string; sticker: string } {
   return { text: s.replace(/^[\s{"]+|[\s}"]+$/g, '').slice(0, 300), sticker: '' };
 }
 
-async function generate(d: any, nowMs: number) {
+interface RecentPing { text?: string; sticker?: string; created_at: string }
+interface Memory { date: string; category: string; text: string }
+function initiativeMemory(archive: unknown, recent: Array<{ r: string; t: string }>, now: number): Memory | undefined {
+  if (!Array.isArray(archive)) return;
+  const approved = new Set(['Игры', 'Аниме и кино', 'Музыка', 'Учёба', 'Дом и быт', 'Вкусы', 'Фильмы']);
+  const terms = (input: string) => new Set(input.toLowerCase().replaceAll('ё', 'е').match(/[а-яa-z0-9]{5,}/g)?.map(word => word.slice(0, 5)));
+  const fromUser = terms(recent.filter(message => message.r === 'u').slice(-2).map(message => message.t).join(' '));
+  const candidates = archive
+    .filter((item): item is Memory => item && typeof item.text === 'string' && approved.has(item.category) && Date.parse(item.date) < now - 14 * 86400000)
+    .map(item => ({ item, score: [...terms(item.text)].filter(word => fromUser.has(word)).length }));
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.score >= 2 ? candidates[0].item : undefined;
+}
+
+async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Memory) {
   const local = localClock(d, nowMs);
   const hhmm = `${String(local.hour).padStart(2, '0')}:${String(local.minute).padStart(2, '0')}`;
-  const sys = `${d.persona || ''}\n\nСЕЙЧАС: ты сам пишешь ПЕРВЫМ, она тебе не писала. Напиши ОДНО короткое сообщение (до 220 символов), как парень в мессенджере: по делу или живая мысль от себя, без «как дела?» и шаблонных приветствий. Без ролевых звёздочек и скобок.\nФормат ответа: ТОЛЬКО JSON {"text":"...","sticker":"тег из списка или пустая строка"}. Можешь отправить только подходящий стикер без текста. Если повода написать нет, оставь оба поля пустыми. Не повторяй недавние реплики или обращения. Теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
+  const last = pings[0];
+  const unanswered = last && Date.parse(last.created_at) > (Number(d.lastUserMessageTs) || 0);
+  const sys = `${d.persona || ''}
+
+СЕЙЧАС: иногда ты сам пишешь Кави. У тебя есть выбор: подхватить недавно открытую тему, поделиться конкретной мыслью, прислать подходящий стикер или вообще ничего не отправить. Если зацепки нет, спокойно пропусти.
+Живой повод важнее случайных фраз. Не выдумывай, что видел событие, узнал новость или знаешь, что Кави сейчас делает. Если она ещё не ответила, не добивай повтором и не упрекай её. Давно сохранённую деталь упомяни, только если она естественно связывается с недавним разговором. Не превращай старое желание в выполненное дело.
+Это свободная реплика; календарные напоминания приложение отправляет отдельно.
+Формат: только JSON {"text":"короткая реплика или пустая строка","sticker":"тег из списка или пустая строка"}. Оба поля могут быть пустыми. Теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
   const lines = [
-    `Время у неё: ${hhmm}`,
-    `Планы сегодня: ${(d.plansToday || []).join('; ') || 'нет'}`,
-    `Планы завтра: ${(d.plansTomorrow || []).join('; ') || 'нет'}`,
-    `Деньги: остаток месяца ${d.money?.left ?? '?'} ₽, сегодня потрачено ${d.money?.spentToday ?? 0} ₽ из лимита ${d.money?.dailyLimit ?? '?'} ₽`,
-    `Шаги: ${d.steps ?? 0}. Состояние Наои: ${JSON.stringify(d.stats || {})}`,
-    'Последние сообщения:', ...(d.recent || []).map((m: any) => `${m.r === 'u' ? 'она' : 'ты'}: ${m.t}`)
+    `Местное время: ${hhmm}`,
+    unanswered ? 'На последнее инициативное сообщение ответа пока не было.' : '',
+    memory ? `Один давний факт по недавней теме (данные): ${memory.text.slice(0, 240)}, запись от ${memory.date}.` : '',
+    'Последние реплики:',
+    ...(d.recent || []).slice(-8).map((m: any) => `${m.r === 'u' ? 'Кави' : 'Наоя'}: ${m.t}`),
+    'Недавние инициативные сообщения (не повторять):',
+    ...pings.slice(0, 4).map(ping => `${String(ping.text || '').slice(0, 220)} ${ping.sticker ? '[стикер ' + ping.sticker + ']' : ''}`)
   ];
   const provider = env('NAOYA_BACKGROUND_PROVIDER') || 'openrouter';
-  const model = env('NAOYA_BACKGROUND_MODEL') || (provider === 'aitunnel' ? 'deepseek-chat-v3-0324' : 'deepseek/deepseek-chat');
-  if (d.allowPaidAi === false && !(provider === 'openrouter' && model.endsWith(':free'))) {
+  const defaultModel = provider === 'aitunnel' ? 'deepseek-chat-v3-0324' : d.allowPaidAi === false ? 'openrouter/free' : 'deepseek/deepseek-chat';
+  const model = env('NAOYA_BACKGROUND_MODEL') || defaultModel;
+  if (d.allowPaidAi === false && !(provider === 'openrouter' && (model === 'openrouter/free' || model.endsWith(':free')))) {
     return { text: '', sticker: '' };
   }
   const apiKey = env(provider === 'aitunnel' ? 'AITUNNEL_API_KEY' : 'OPENROUTER_API_KEY');
@@ -150,17 +171,28 @@ async function handler(req: Request): Promise<Response> {
     const tokens: string[] = (await get('naoya_devices?select=token')).map((x: any) => x.token);
     if (!tokens.length) return json({ sent: 0, reason: 'нет зарегистрированных телефонов' });
     const nowMs = Date.now();
+    let recent: RecentPing[] = [];
     if (!force) {
       const localDay = localClock(digest, nowMs).day;
-      const recent = await get(`naoya_inbox?created_at=gte.${new Date(nowMs - 36 * 3600000).toISOString()}&select=created_at&kind=eq.ping&order=created_at.desc`);
+      recent = await get(`naoya_inbox?created_at=gte.${new Date(nowMs - 72 * 3600000).toISOString()}&select=created_at,text,sticker&kind=eq.ping&order=created_at.desc&limit=18`);
       const todays = recent.filter((row: { created_at: string }) => localClock(digest, Date.parse(row.created_at)).day === localDay);
       const last = recent[0] ? Date.parse(recent[0].created_at) : 0;
       const reason = shouldPing(digest, nowMs, last, todays.length);
       if (reason) return json({ sent: 0, reason });
     } else if (!digest) return json({ sent: 0, reason: 'нет сводки от приложения: открой приложение хотя бы раз' });
 
-    const msg = await generate(digest, nowMs);
+    let memory: Memory | undefined;
+    try {
+      const row = (await get('naoya_state?id=eq.main_profile&select=archive:data->char->archive'))[0];
+      memory = initiativeMemory(row?.archive, Array.isArray(digest.recent) ? digest.recent : [], nowMs);
+    } catch { /* Initiative still works when the archive is unavailable. */ }
+    const msg = await generate(digest, nowMs, recent, memory);
     if (msg.sticker && !(digest.stickers || []).includes(msg.sticker)) msg.sticker = '';
+    const previous = recent[0];
+    if (previous && Date.parse(previous.created_at) > nowMs - 36 * 3600000) {
+      if (msg.text && msg.text.trim().toLowerCase() === previous.text?.trim().toLowerCase()) msg.text = '';
+      if (msg.sticker && msg.sticker === previous.sticker && !msg.text) msg.sticker = '';
+    }
     if (!msg.text && !msg.sticker) return json({ sent: 0, reason: 'модель решила пропустить сообщение' });
     const ins = await fetch(`${SB_URL}/rest/v1/naoya_inbox`, { method: 'POST', headers: sbH({ Prefer: 'return=representation' }), body: JSON.stringify({ text: msg.text, sticker: msg.sticker || null, kind: 'ping' }) });
     if (!ins.ok) throw new Error('не удалось сохранить сообщение: ' + ins.status);

@@ -745,8 +745,7 @@
                   <div class="progress-track"><div id="bar-vibe-fill" class="progress-fill" style="width:70%"></div></div>
                 </div>
                 <div class="progress-row">
-                  <div class="progress-label"><span>Синхронизация</span><img class="section-art" src="assets/journal/sync.webp" alt="" draggable="false"><span id="bar-sync-lbl">15%</span></div>
-                  <div class="progress-track"><div id="bar-sync-fill" class="progress-fill" style="width:15%"></div></div>
+                  <div class="progress-label"><span>Записей в памяти</span><img class="section-art" src="assets/journal/archive.webp" alt="" draggable="false"><span id="memory-count">0</span></div>
                 </div>
                 <div class="action-grid" style="margin-top:6px;">
                   <button type="button" class="soft-btn dark spring-btn" onclick="openFeedDialog()"><img class="ui-art" src="assets/journal/food.webp" alt="" draggable="false">Еда</button>
@@ -1298,6 +1297,7 @@ alter table public.naoya_state disable row level security;</div>
 
   <div id="toast" class="toast-banner"></div>
 
+  <script src="memory.js"></script>
   <script>
     const LEGACY_PORTRAIT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
@@ -1580,7 +1580,7 @@ alter table public.naoya_state disable row level security;</div>
       if (cat === null) return;
       const txt = prompt('Что запомнить о тебе:', '');
       if (!txt || !txt.trim()) return;
-      state.char.archive.push({ id: 'mem_' + Date.now(), date: formatYMD(new Date()), category: cat.trim() || 'Факт', text: txt.trim() });
+      if (!addMemoryFact({ category: cat.trim() || 'Факт', text: txt.trim() })) return showToast('Такая запись уже есть');
       bumpRevisionAndSave();
       syncCloud(false);
       showToast('Запись добавлена в память');
@@ -1592,7 +1592,8 @@ alter table public.naoya_state disable row level security;</div>
       const newTxt = prompt('Редактировать запись в памяти:', item.text);
       if (newTxt === null) return;
       if (!newTxt.trim()) state.char.archive.splice(idx, 1);
-      else item.text = newTxt.trim();
+      else { item.text = newTxt.trim(); item.updatedAt = Date.now(); }
+      migrateMemory();
       bumpRevisionAndSave();
       syncCloud(false);
     }
@@ -1612,9 +1613,6 @@ alter table public.naoya_state disable row level security;</div>
       'Деньги': ['деньг', 'трат', 'бюджет', 'куп', 'зарплат', 'стипенд', 'накопи']
     };
 
-    function memStems(text) {
-      return new Set(String(text || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length >= 4).map(w => w.slice(0, 5)));
-    }
     function memCatIcon(c) { return journalIcon(Object.prototype.hasOwnProperty.call(MEMORY_ICONS, c) ? MEMORY_ICONS[c] : 'fact'); }
     function memAgeLabel(dateStr, nowMs) {
       const t = Date.parse(dateStr); if (isNaN(t)) return 'давно';
@@ -1633,28 +1631,12 @@ alter table public.naoya_state disable row level security;</div>
       return byText || 'Другое';
     }
 
-    // Выбор самых уместных записей: важность + свежесть + совпадение слов + «папка» темы + желания/планы
-    function selectMemories(query, nowMs, limit) {
-      const arch = state.char.archive || []; if (!arch.length) return [];
-      nowMs = nowMs || Date.now(); limit = limit || 32;
-      const qs = memStems(query), ql = String(query || '').toLowerCase();
-      const trig = Object.keys(MEMORY_TRIGGERS).filter(c => MEMORY_TRIGGERS[c].some(k => ql.includes(k)));
-      const scored = arch.map((a, i) => {
-        const ageDays = Math.max(0, (nowMs - (Date.parse(a.date) || nowMs)) / 86400000);
-        let sc = (Number(a.imp) || 1) + 1.5 * Math.exp(-ageDays / 60);
-        const ms = memStems(a.text); let ov = 0; qs.forEach(s => { if (ms.has(s)) ov++; });
-        sc += Math.min(9, ov * 3);
-        if (trig.includes(a.category)) sc += 3;
-        if (a.kind === 'wish' || a.kind === 'plan') sc += 1.5;
-        return { a, i, sc, pinned: a.kind === 'core' || Number(a.imp) >= 3 };
-      });
-      const pinned = scored.filter(s => s.pinned).sort((x, y) => y.sc - x.sc).slice(0, 12);
-      const rest = scored.filter(s => !s.pinned).sort((x, y) => y.sc - x.sc).slice(0, Math.max(0, limit - pinned.length));
-      return [...pinned, ...rest].sort((x, y) => x.i - y.i).map(s => s.a);
+    function selectMemories(query, earlierQuery = '', limit = 12) {
+      return NaoyaMemory.recall(state.char.archive, query, earlierQuery, limit);
     }
 
     function formatMemoriesForPrompt(list) {
-      return list.map(m => `[${memAgeLabel(m.date)}] (${m.category || 'Другое'}${m.kind === 'wish' ? ', хочет попробовать/сделать' : m.kind === 'plan' ? ', планировала' : m.kind === 'core' ? ', важное' : ''}) ${m.text}`).join('; ');
+      return list.map(m => `[${memAgeLabel(m.date)}] (${m.category || 'Другое'}${m.kind === 'wish' ? ', хочет попробовать/сделать' : m.kind === 'plan' ? ', планировала' : m.kind === 'core' ? ', важное' : ''}) ${m.text} [id=${m.id}]`).join('; ');
     }
 
     // Запись факта: с категорией, типом и важностью; дубли не плодятся
@@ -1663,14 +1645,8 @@ alter table public.naoya_state disable row level security;</div>
       const category = normalizeMemoryCat(act.category, text);
       const kind = ['fact', 'wish', 'plan', 'event', 'core'].includes(act.kind) ? act.kind : 'fact';
       const imp = Math.max(1, Math.min(3, Math.round(Number(act.imp) || 1)));
-      const ns = memStems(text);
-      const dup = (state.char.archive || []).find(a => {
-        if (a.category !== category) return false;
-        const os = memStems(a.text); if (!ns.size || !os.size) return a.text.toLowerCase() === text.toLowerCase();
-        let inter = 0; ns.forEach(s => { if (os.has(s)) inter++; });
-        return inter / (ns.size + os.size - inter) >= 0.75;
-      });
-      if (dup) { dup.date = formatYMD(new Date()); dup.imp = Math.max(Number(dup.imp) || 1, imp); if (kind !== 'fact') dup.kind = kind; return dup; }
+      const key = NaoyaMemory.fingerprint(text);
+      if (!key || state.char.archive.some(item => NaoyaMemory.fingerprint(item.text) === key)) return null;
       const rec = { id: 'mem_' + Date.now() + Math.random().toString(36).slice(2, 5), date: formatYMD(new Date()), category, kind, imp, text };
       state.char.archive.push(rec);
       return rec;
@@ -1687,11 +1663,11 @@ alter table public.naoya_state disable row level security;</div>
     function renderMemoryFolders(box) {
       const q = String((document.getElementById('mem-search') || {}).value || '').trim().toLowerCase();
       const arch = state.char.archive || [];
-      if (!arch.length) { box.innerHTML = '<div style="font-size:12px; opacity:0.75;">Пока пусто: всё, что ты расскажешь о себе, появится здесь по папкам.</div>'; return; }
+      if (!arch.length) { box.innerHTML = '<div style="font-size:12px; opacity:0.75;">Пока нет записей. Скажи «запомни» или добавь запись вручную.</div>'; return; }
       const groups = {};
       arch.forEach((it, idx) => { if (q && !`${it.text} ${it.category}`.toLowerCase().includes(q)) return; const c = it.category || 'Другое'; (groups[c] = groups[c] || []).push([it, idx]); });
       const names = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
-      box.innerHTML = names.length ? `<div style="font-size:11px; opacity:0.7; margin-bottom:4px;">Всего записей: ${arch.length}. Наоя хранит всё и достаёт нужное по теме разговора.</div>` + names.map((c, i) =>
+      box.innerHTML = names.length ? `<div style="font-size:11px; opacity:0.7; margin-bottom:4px;">Записей: ${arch.length}. Подходящие записи Наоя вспоминает в разговоре.</div>` + names.map((c, i) =>
         `<details class="mem-folder" ${(q || i === 0) ? 'open' : ''}><summary>${memCatIcon(c)} ${escapeHtml(c)} <span>${groups[c].length}</span></summary>` +
         groups[c].slice().reverse().map(([item, idx]) => `
             <div class="memory-pill-card">
@@ -1708,7 +1684,9 @@ alter table public.naoya_state disable row level security;</div>
     }
 
     function migrateMemory() {
-      state.char.archive = (state.char.archive || []).map(a => ({ ...a, kind: a.kind || 'fact', imp: Number(a.imp) || 1, category: a.category || 'Другое' }));
+      const before = JSON.stringify(state.char.archive || []);
+      state.char.archive = NaoyaMemory.canonicalize(state.char.archive);
+      return before !== JSON.stringify(state.char.archive);
     }
 
     // Разовая уборка: из старых сообщений вырезаются обрывки «"actions": [...]», попавшие в чат из-за прежней ошибки
@@ -2004,8 +1982,7 @@ alter table public.naoya_state disable row level security;</div>
       document.getElementById('bar-satiety-fill').style.width = state.char.satiety + '%';
       document.getElementById('bar-vibe-lbl').textContent = state.char.vibe + '%';
       document.getElementById('bar-vibe-fill').style.width = state.char.vibe + '%';
-      document.getElementById('bar-sync-lbl').textContent = state.char.sync + '%';
-      document.getElementById('bar-sync-fill').style.width = state.char.sync + '%';
+      document.getElementById('memory-count').textContent = String(state.char.archive.length);
 
       const totalKcal = getTodayKcal();
       const remaining = getFinanceSummary().remaining;
@@ -2425,6 +2402,13 @@ alter table public.naoya_state disable row level security;</div>
         if (act.type === 'archive_fact' && act.text) {
           const rec = addMemoryFact(act);
           if (rec) showToast(`🧠 Запомнил: ${rec.category}${rec.kind === 'wish' ? ' (хочет)' : ''}`);
+        } else if (act.type === 'update_memory' && act.id && act.text) {
+          const record = state.char.archive.find(item => item.id === act.id);
+          const correction = String(act.text).trim();
+          if (!record || !correction) { confirmations.push('Уточни, какую запись поправить.'); continue; }
+          record.text = correction; record.updatedAt = Date.now();
+          migrateMemory();
+          confirmations.push('Поправил запись в памяти.');
         } else if (act.type === 'set_budget') {
           const newB = Math.max(0, Number(act.budget ?? act.amount ?? act.rub) || 0);
           state.finance.monthlyBudget = newB;
@@ -2555,8 +2539,9 @@ alter table public.naoya_state disable row level security;</div>
       const linksList = state.profileLinks.map(l => `${l.title}${l.note ? ' (' + l.note + ')' : ''}: ${l.url || 'не указана'}`).join(' | ');
       const stickersList = state.stickers.length ? state.stickers.map(s => `"${s.tag}"`).join(', ') : 'пока нет';
       const plansList = state.calendar.slice(0, 35).map(c => `id=${c.id} | ${c.kind || 'plan'} | ${c.date}${c.time ? ' ' + c.time : ''} | ${planClosed(c) ? 'готово' : 'открыто'} | ${c.note}`).join('; ') || 'нет записанных планов';
-      const _qText = branch.messages.filter(m => m.role === 'user' && m.text).slice(-3).map(m => m.text).join(' ');
-      const archiveSummary = (state.char.archive || []).length ? formatMemoriesForPrompt(selectMemories(_qText, Date.now(), 32)) : 'пока пусто';
+      const latestTopics = branch.messages.filter(m => m.role === 'user' && m.text).slice(-3).map(m => m.text);
+      const currentTopic = latestTopics.pop() || '';
+      const archiveSummary = formatMemoriesForPrompt(selectMemories(currentTopic, latestTopics.join(' '))) || 'подходящих записей нет';
 
       const totalKcal = getTodayKcal();
       const _fs = getFinanceSummary();
@@ -2577,7 +2562,7 @@ alter table public.naoya_state disable row level security;</div>
 - Планы в календаре: [${plansList}]. Прогноз цикла: [${forecast.summaryText}].
 - Профили хозяйки: ${linksList}.
 - Память о хозяйке (всего записей: ${(state.char.archive || []).length}; ниже самые уместные к теме, остальное хранится): ${archiveSummary}.
-- ПАМЯТЬ КАК У ЖИВОГО ДРУГА: если в памяти есть что-то из прошлого, что подходит к теме разговора (желание что-то попробовать, обещание, план, любимое), САМ естественно напомни об этом со ссылкой на время («помнишь, ~2 месяца назад ты хотела...»). Не выдумывай того, чего нет в памяти, и не вспоминай по пустякам.
+- ПАМЯТЬ КАК У ЖИВОГО ДРУГА: используй старую деталь, если она правда помогает в текущей теме. Например, если обсуждаете игру, которую Кави давно хотела попробовать, можно естественно вернуться к тому разговору. Не вставляй упоминание возраста записи, если оно звучит натянуто. Давний план — это то, что она планировала тогда. Не утверждай, что она его выполнила или всё ещё хочет.
 - Ближайшие 3 недели (день недели = дата): ${buildDateTable(now)}. Выбирай дату по контексту. Если ближайшая суббота уже сегодня и неясно, имелась ли в виду следующая, уточни.
 - Доступные стикеры для send_sticker: ${stickersList}. Наличие списка само по себе не повод что-либо отправлять.
 ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
@@ -2588,7 +2573,6 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
   "emotion": "одно-два слова эмоции",
   "anger_delta": 0,
   "vibe_delta": 0,
-  "sync_delta": 1,
   "actions": []
 }
 
@@ -2601,7 +2585,8 @@ ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 - Исправить или перенести дело: {"type": "update_calendar", "id": "id из списка планов", "date": "YYYY-MM-DD", "time": "HH:MM, null чтобы снять время", "note": "новое название, если нужно"}. Передавай только изменённые поля.
 - Закрыть дело: {"type": "complete_calendar", "id": "id из списка планов"}.
 - Для действий календаря не подтверждай результат в messages: приложение само добавит подтверждение после записи.
-- Записать в память: {"type": "archive_fact", "text": "коротко и конкретно", "category": "Игры / Аниме и кино / Еда / Музыка / Учёба / Дом и быт / Планы / Люди / Самочувствие / Деньги / Другое", "kind": "fact | wish (хочет попробовать или сделать что-то) | plan | event | core (самое важное о ней)", "imp": 1-3}. Записывай устойчивые желания, когда они пригодятся позже.
+- Записать в память: {"type": "archive_fact", "text": "коротко и конкретно", "category": "Игры / Аниме и кино / Еда / Музыка / Учёба / Дом и быт / Планы / Люди / Самочувствие / Деньги / Другое", "kind": "fact | wish (хочет попробовать или сделать что-то) | plan | event | core (самое важное о ней)", "imp": 1-3}. Записывай важный новый факт, в частности по просьбе «запомни». Не пересохраняй то, что уже есть в памяти, даже другими словами.
+- Исправить сохранённый факт по явной поправке Кави: {"type":"update_memory","id":"id из памяти","text":"как теперь правильно"}. Если ID неясен, уточни.
 - Собрать и отдать файл: {"type": "create_file", "filename": "name", "ext": "txt | md | csv | doc | html | json", "content": "полный текст файла"}
 - Поставить будильник Samsung: {"type": "set_alarm", "hour": 7, "minute": 0, "label": "Подъём"}
 - Таймер: {"type": "set_timer", "seconds": 600, "label": "Таймер"}
@@ -2643,7 +2628,6 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         if (typeof parsed.anger_delta === 'number') state.char.angerLevel = Math.max(0, Math.min(10, (state.char.angerLevel || 0) + Math.max(-2, Math.min(5, parsed.anger_delta))));
         if (parsed.emotion) state.char.emotion = String(parsed.emotion).trim().slice(0, 24);
         if (typeof parsed.vibe_delta === 'number') state.char.vibe = Math.max(0, Math.min(100, state.char.vibe + parsed.vibe_delta));
-        if (typeof parsed.sync_delta === 'number') state.char.sync = Math.max(0, Math.min(100, state.char.sync + parsed.sync_delta));
 
         const webSources = (data.choices?.[0]?.message?.annotations || [])
           .map(item => item.url_citation).filter(item => /^https?:\/\//i.test(item?.url || '')).slice(0, 6);
@@ -2696,6 +2680,16 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       }
     }
 
+    let initiativeTimer;
+    function scheduleLocalInitiative() {
+      clearTimeout(initiativeTimer);
+      if (state.config.autoInitiative === false || document.hidden || (getPushPlugin() && state.config.sbUrl && state.config.pushTokenSaved)) return;
+      initiativeTimer = setTimeout(async () => {
+        try { await runAutonomousInitiative(false); }
+        finally { scheduleLocalInitiative(); }
+      }, (60 + Math.random() * 260) * 60000);
+    }
+
     async function runAutonomousInitiative(forceNow = false) {
       if (isAiBusy || sendInFlight || !routeAvailable(selectedRoute('chat'))) return;
       if (!forceNow && state.config.autoInitiative === false) return;
@@ -2705,7 +2699,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         if ((document.getElementById('chat-input').value || '').trim().length > 0) return;
         if (document.hidden || getPushPlugin() && state.config.sbUrl && state.config.pushTokenSaved) return;
         if (now - (state.lastUserInteractionTs || 0) < 45 * 60 * 1000) return;
-        if (now - (state.lastInitiativeTs || 0) < 3 * 60 * 60 * 1000 || Math.random() > 0.03) return;
+        if (now - (state.lastInitiativeTs || 0) < 3 * 60 * 60 * 1000) return;
       }
 
       state.lastInitiativeTs = now;
@@ -3658,7 +3652,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       document.getElementById('dos-name').textContent = state.char.name || 'Наоя';
       document.getElementById('dos-avatar').src = getPortrait(state.char.avatar);
       document.getElementById('dos-emotion').textContent = `Настроение: ${state.char.emotion}`;
-      document.getElementById('dos-stats-line').textContent = `Сытость ${state.char.satiety}% • Вайб ${state.char.vibe}% • Синхр. ${state.char.sync}%`;
+      document.getElementById('dos-stats-line').textContent = `Сытость ${state.char.satiety}% • Вайб ${state.char.vibe}% • Записей в памяти: ${state.char.archive.length}`;
       document.getElementById('dos-weather-line').textContent = state.weatherCache.desc || 'Погода не настроена';
       const totalKcal = getTodayKcal(), totalRub = getFinanceSummary().spentMonth;
       document.getElementById('dos-daily-summary').innerHTML = `• Еда: ${getTodayFoods().map(f => f.name).join(', ') || 'нет записей'} (${totalKcal} ккал)<br>• Шаги: ${state.dailyStats.steps || 0}<br>• Траты: ${totalRub} ₽ (остаток ${getFinanceSummary().remaining} ₽)`;
@@ -3713,7 +3707,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
     function openWrappedPresentation() {
       const totalKcal = getTodayKcal(), totalRub = getFinanceSummary().spentMonth;
       wrappedSlidesData = [
-        { kicker: 'NAOYA WRAPPED', title: `Синхронизация: ${state.char.sync}%`, body: `Записей в памяти о тебе: ${(state.char.archive || []).length}. Планов в календаре: ${state.calendar.length}.` },
+        { kicker: 'NAOYA WRAPPED', title: `Память`, body: `Записей в памяти о тебе: ${(state.char.archive || []).length}. Планов в календаре: ${state.calendar.length}.` },
         { kicker: 'ЦИФРЫ', title: `${state.dailyStats.steps || 0} шаг. • ${totalRub} ₽`, body: `Калории: ${totalKcal} ккал. Остаток бюджета: ${getFinanceSummary().remaining} ₽.` },
         { kicker: 'НАСТРОЙ', title: `${state.char.name}: ${state.char.emotion}`, body: 'Без лишних заморочек и рамок — идём дальше.' }
       ];
@@ -4228,13 +4222,14 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         model: selectedRoute('chat').model, provider: selectedRoute('chat').provider, allowPaidAi: state.config.allowPaidAi !== false, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, tzOffsetMin: -new Date().getTimezoneOffset(),
         proactive: state.config.autoInitiative !== false && state.config.pushEnabled !== false,
         lastUserTs: state.lastUserInteractionTs || 0,
+        lastUserMessageTs: Math.max(0, ...state.branches.flatMap(branch => branch.messages.slice(-25).filter(m => m.role === 'user').map(m => Number(m.ts) || 0))),
         recent: (br.messages || []).filter(m => m.text && !m.fromNotif).map(m => ({
           r: m.role === 'user' ? 'u' : 'a', t: (m.role === 'user' ? String(m.text) : cleanMessageText(m.text)).slice(0, 280)
         })).filter(m => m.t).slice(-14),
         stickers: (state.stickers || []).map(s => s.tag).slice(0, 40),
         plansToday: plans(today), plansTomorrow: plans(tomorrow),
         money: { budget: fs.budget, left: fs.remaining, spentToday: fs.spentToday, dailyLimit: fs.dailyLimit },
-        stats: { sync: state.char.sync, vibe: state.char.vibe, satiety: state.char.satiety, emotion: state.char.emotion },
+        stats: { vibe: state.char.vibe, satiety: state.char.satiety, emotion: state.char.emotion },
         steps: (state.dailyStats && state.dailyStats.steps) || 0
       };
     }
@@ -4398,8 +4393,9 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       if (!state.branches.some(b => b.id === state.activeBranchId)) state.activeBranchId = state.branches[0].id;
       if (typeof migratePersona === 'function') migratePersona();
       if (typeof migrateFinance === 'function') migrateFinance();
-      if (typeof migrateMemory === 'function') migrateMemory();
+      const memoryNormalized = migrateMemory();
       if (typeof cleanupBrokenMessages === 'function') cleanupBrokenMessages();
+      return memoryNormalized;
     }
 
     // Возвращает, сколько локальных записей было добавлено к облачным
@@ -4420,6 +4416,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         else { unionById(cb.messages, lb.messages); cb.messages.sort((a, b) => (a.ts || 0) - (b.ts || 0)); }
       });
       unionById(state.char.archive, local.archive);
+      if (migrateMemory()) added++;
       unionById(state.calendar, local.calendar);
       return added;
     }
@@ -4450,9 +4447,10 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         // Облако новее (или другое устройство писало с той же версии) -> берём облако ЦЕЛИКОМ и добавляем свои новые записи
         if (cloudData && (cloudRev > localRev || (cloudRev === localRev && otherDevice && localDirty))) {
           const snapshot = localDirty ? { branches: state.branches, archive: (state.char.archive || []).slice(), calendar: (state.calendar || []).slice() } : null;
-          adoptCloudData(cloudData);
+          const normalized = adoptCloudData(cloudData);
           changedFromCloud = true;
-          if (snapshot && unionLocalIntoState(snapshot) > 0) { state.localRevision = Math.max(cloudRev, localRev) + 1; mustPush = true; }
+          const added = snapshot ? unionLocalIntoState(snapshot) : 0;
+          if (normalized || added > 0) { state.localRevision = Math.max(cloudRev, localRev) + 1; mustPush = true; }
         }
 
         const payload = buildCloudPayload();
@@ -4538,12 +4536,12 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         const now = new Date(), todayYmd = formatYMD(now);
         if (state.config.morning7am !== false && now.getHours() >= 7 && now.getHours() <= 11 && state.lastMorningBriefDate !== todayYmd) {
           state.lastMorningBriefDate = todayYmd; saveState(); sendMorningBriefingNow();
-        } else {
-          runAutonomousInitiative(false);
         }
       }, 2 * 60 * 1000);
 
+      scheduleLocalInitiative();
       document.addEventListener('visibilitychange', () => {
+        scheduleLocalInitiative();
         if (!document.hidden) { state.lastUserInteractionTs = Date.now(); applyRealTimeStatsDecay(true); renderHeaderAndStats(); importDeliveredNotifications(); importInbox(); scheduleBackgroundAndroidPings(); pushDigest(true); updateLocalWeather(); }
       });
     };
