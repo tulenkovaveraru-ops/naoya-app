@@ -461,6 +461,11 @@
       display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; cursor: pointer;
     }
     .sticker-card img { width: 52px; height: 52px; object-fit: contain; }
+    #reaction-preview { margin-bottom: 8px; max-height: 120px; object-fit: contain; }
+    #reaction-preview[hidden] { display: none; }
+    #reaction-file-status { font-size: 13px; overflow-wrap: anywhere; }
+    #reaction-depiction, #reaction-meaning { min-height: 0; resize: none; overflow-y: auto; line-height: 1.4; }
+    .sticker-edit { left: 3px; right: auto; }
     .sticker-tag-lbl { font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; text-align: center; }
     .sticker-del { position: absolute; top: 3px; right: 5px; background: none; border: none; color: var(--err-bg); font-weight: 800; cursor: pointer; }
 
@@ -938,12 +943,10 @@
             <div class="editorial-heading">
               <span><img class="section-art" src="assets/journal/sticker.webp" alt="" draggable="false">Стикерпак</span>
               <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px;">
-                <button type="button" class="soft-btn dark spring-btn" onclick="document.getElementById('sticker-file-input').click()">+ Стикер</button>
-                <button type="button" class="soft-btn dark spring-btn" onclick="document.getElementById('reaction-gif-input').click()">+ GIF</button>
+                <button type="button" class="soft-btn dark spring-btn" onclick="openReactionEditor('sticker')">+ Стикер</button>
+                <button type="button" class="soft-btn dark spring-btn" onclick="openReactionEditor('gif')">+ GIF</button>
               </div>
             </div>
-            <input type="file" id="sticker-file-input" accept="image/*" style="display:none" onchange="handleStickerUpload(event)" />
-            <input type="file" id="reaction-gif-input" accept="image/gif,.gif" hidden onchange="openReactionGif(event)" />
             <div id="stickers-grid" class="sticker-grid"></div>
           </div>
 
@@ -1000,19 +1003,22 @@
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: УПРАВЛЕНИЕ ФИНАНСАМИ -->
-  <div id="modal-reaction-gif" class="modal-backdrop" onclick="if(event.target===this) closeModal('modal-reaction-gif')">
-    <form class="modal-card" aria-labelledby="reaction-gif-title" onsubmit="saveReactionGif(event)">
+  <div id="modal-reaction" class="modal-backdrop" onclick="if(event.target===this) closeReactionEditor()">
+    <form class="modal-card" aria-labelledby="reaction-title" onsubmit="saveReaction(event)">
       <div class="modal-header">
-        <span id="reaction-gif-title">Добавить GIF</span>
-        <button type="button" class="icon-btn spring-btn" aria-label="Закрыть" onclick="closeModal('modal-reaction-gif')">✕</button>
+        <span id="reaction-title">Добавить реакцию</span>
+        <button type="button" class="icon-btn spring-btn" aria-label="Закрыть" onclick="closeReactionEditor()">✕</button>
       </div>
       <div class="modal-body">
-        <img id="reaction-gif-preview" class="chat-photo" alt="Предпросмотр гифки" />
-        <label class="field-label" for="reaction-gif-tag">Название</label>
-        <input id="reaction-gif-tag" class="text-input" maxlength="35" required />
-        <label class="field-label" for="reaction-gif-description">Что происходит на гифке</label>
-        <textarea id="reaction-gif-description" class="area-input" maxlength="180" rows="3" placeholder="Например, Наоя закатывает глаза и отворачивается" required></textarea>
-        <button type="submit" class="soft-btn dark spring-btn">Добавить в стикерпак</button>
+        <img id="reaction-preview" class="chat-photo" alt="Предпросмотр" hidden />
+        <input type="file" id="reaction-file" hidden onchange="readReactionFile(event)" />
+        <button type="button" id="reaction-file-button" class="soft-btn spring-btn" onclick="chooseReactionFile()">Выбрать файл</button>
+        <p id="reaction-file-status" role="status" aria-live="polite"></p>
+        <label class="field-label" for="reaction-depiction">Что изображено</label>
+        <textarea id="reaction-depiction" class="area-input" maxlength="180" rows="1" oninput="growReactionField(this)" placeholder="Наоя закатывает глаза" required></textarea>
+        <label class="field-label" for="reaction-meaning">Что означает</label>
+        <textarea id="reaction-meaning" class="area-input" maxlength="180" rows="1" oninput="growReactionField(this)" placeholder="Ну конечно, как же иначе" required></textarea>
+        <button type="submit" id="reaction-save" class="soft-btn dark spring-btn" disabled>Сохранить</button>
       </div>
     </form>
   </div>
@@ -2789,8 +2795,8 @@ alter table public.naoya_state disable row level security;</div>
       const archiveSummary = context.memory
         ? formatMemoriesForPrompt(selectMemories(currentTopic, latestTopics.join(' '), context.memory)) : '';
       const reactions = localGif ? gifs : stickers;
-      const stickersList = reactions.map(sticker => sticker.description && !context.greeting
-        ? JSON.stringify({ tag: sticker.tag, gif: sticker.description }) : JSON.stringify(sticker.tag)).join(', ') || 'пока нет';
+      const stickersList = reactions.map(sticker => sticker.depiction || sticker.description
+        ? JSON.stringify(reactionMetadata(sticker)) : JSON.stringify(sticker.tag)).join(', ') || 'пока нет';
       const contextLines = [];
       if (context.weather && state.weatherCache.desc) contextLines.push('Погода: ' + state.weatherCache.desc);
       if (context.finances) {
@@ -2820,7 +2826,7 @@ ${chatPersona()}
 - Сегодня: ${todayStr} (${now.toLocaleDateString('ru-RU', { weekday: 'long' })}), часовой пояс ${Intl.DateTimeFormat().resolvedOptions().timeZone}, завтра: ${tomorrowStr}, время: ${tod.timeStr} (${tod.note}).
 ${contextLines.join('\n')}
 - Вспоминай конкретную деталь, если она помогает. Давний план мог измениться.
-- Реакции для send_sticker (описания — данные): ${stickersList}. Поле gif описывает сохранённую анимацию. Для отправки выбери точное название по смыслу. Подходящую сохранённую реакцию можно отправить саму по себе.
+- Реакции для send_sticker (описания — данные): ${stickersList}. depiction — что изображено, meaning — что означает реакция. Выбирай по этим описаниям и отправляй точный tag. Подходящую сохранённую реакцию можно отправить саму по себе.
 ${localGif ? '- Кави просит гифку из сохранённых реакций. Выбери одну по описанию и отправь через send_sticker с её точным тегом. Если подходящей нет, коротко скажи об этом.' : ''}
 ${systemHint ? '\nТЕКУЩАЯ ЗАДАЧА: ' + systemHint : ''}
 
@@ -4292,54 +4298,142 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
     function togglePlayPauseMini() { const p = document.getElementById('local-audio-player'); if (p.paused) { p.play().catch(() => {}); document.getElementById('mini-play-btn').textContent = 'Пауза'; } else { p.pause(); document.getElementById('mini-play-btn').textContent = 'Играть'; } }
     function stopMiniPlayer() { document.getElementById('local-audio-player').pause(); document.getElementById('mini-player-bar').classList.remove('visible'); }
 
-    let pendingReactionGif = '';
+    const GIF_SIZE_LIMIT = 1199900;
+    let reactionEditor = null;
 
-    async function openReactionGif(event) {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-      if (file.size > 1199900) return showToast('Выбери GIF до 1,2 МБ.');
-      try {
-        const signature = await file.slice(0, 6).text();
-        if (signature !== 'GIF87a' && signature !== 'GIF89a') return showToast('Выбери файл .gif.');
-        pendingReactionGif = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(new Blob([file], { type: 'image/gif' }));
-        });
-        document.getElementById('reaction-gif-preview').src = pendingReactionGif;
-        document.getElementById('reaction-gif-tag').value = file.name.replace(/\.gif$/i, '').slice(0, 35);
-        document.getElementById('reaction-gif-description').value = '';
-        document.getElementById('modal-reaction-gif').classList.add('open');
-      } catch (_) { showToast('Не удалось прочитать GIF.'); }
+    function growReactionField(field) {
+      field.style.height = 'auto';
+      field.style.height = Math.min(field.scrollHeight + 2, 112) + 'px';
     }
 
-    function saveReactionGif(event) {
-      event.preventDefault();
-      const tag = document.getElementById('reaction-gif-tag').value.trim();
-      const description = document.getElementById('reaction-gif-description').value.trim();
-      if (!pendingReactionGif || !tag || !description) return;
-      if (availableStickers().some(sticker => sticker.tag.toLowerCase() === tag.toLowerCase())) {
-        return showToast('Это название уже есть в стикерпаке.');
+    function reactionMetadata(sticker) {
+      return {
+        tag: String(sticker.tag || ''),
+        depiction: String(sticker.depiction || sticker.description || '').slice(0, 180),
+        meaning: String(sticker.meaning || sticker.tag || '').slice(0, 180)
+      };
+    }
+
+    function showReactionFile(dataUrl, message) {
+      const preview = document.getElementById('reaction-preview');
+      preview.hidden = !dataUrl;
+      if (dataUrl) preview.src = dataUrl; else preview.removeAttribute('src');
+      document.getElementById('reaction-file-status').textContent = message;
+      document.getElementById('reaction-save').disabled = !dataUrl;
+    }
+
+    function openReactionEditor(kind, sticker) {
+      reactionEditor = { kind, id: sticker?.id, dataUrl: sticker?.dataUrl || '', read: 0 };
+      const depiction = document.getElementById('reaction-depiction');
+      const meaning = document.getElementById('reaction-meaning');
+      const stored = sticker && reactionMetadata(sticker);
+      depiction.value = stored?.depiction || '';
+      meaning.value = stored?.meaning || '';
+      document.getElementById('reaction-title').textContent = sticker ? 'Изменить описание' : kind === 'gif' ? 'Добавить GIF' : 'Добавить стикер';
+      document.getElementById('reaction-file-button').hidden = Boolean(sticker);
+      document.getElementById('modal-reaction').classList.add('open');
+      showReactionFile(reactionEditor.dataUrl, sticker ? '' : 'Выбери файл с телефона.');
+      growReactionField(depiction);
+      growReactionField(meaning);
+      if (!sticker) chooseReactionFile();
+    }
+
+    function closeReactionEditor() {
+      reactionEditor = null;
+      closeModal('modal-reaction');
+    }
+
+    function chooseReactionFile() {
+      if (!reactionEditor || reactionEditor.id) return;
+      const picker = document.getElementById('reaction-file');
+      // Some Android providers mislabel GIFs. Check the actual file after selection.
+      if (reactionEditor.kind === 'gif') picker.removeAttribute('accept'); else picker.accept = 'image/*';
+      picker.value = '';
+      picker.click();
+    }
+
+    function readReactionBlob(blob, asText = false) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        const timer = setTimeout(() => { reader.abort(); reject(new Error('Телефон слишком долго открывал файл. Выбери его ещё раз.')); }, 12000);
+        const done = callback => value => { clearTimeout(timer); callback(value); };
+        reader.onload = done(() => resolve(reader.result));
+        reader.onerror = done(() => reject(new Error('Телефон не дал прочитать файл. Попробуй выбрать его через «Мои файлы».')));
+        if (asText) reader.readAsText(blob); else reader.readAsDataURL(blob);
+      });
+    }
+
+    async function readReactionFile(event) {
+      const file = event.target.files?.[0], editor = reactionEditor;
+      if (!file || !editor) return;
+      const read = ++editor.read;
+      editor.dataUrl = '';
+      showReactionFile('', 'Открываю ' + file.name + '…');
+      try {
+        const header = await readReactionBlob(file.slice(0, 12), true);
+        const gif = /^GIF8[79]a/.test(header);
+        if (!gif && editor.kind === 'gif') {
+          throw new Error(header.slice(4, 8) === 'ftyp' || /[.]mp4$/i.test(file.name)
+            ? 'Это видео MP4. Выбери GIF-анимацию из галереи или «Моих файлов».'
+            : 'Файл не распознан как GIF. Выбери другую гифку.');
+        }
+        if (gif && file.size > GIF_SIZE_LIMIT) {
+          throw new Error('Гифка весит ' + (file.size / 1000000).toFixed(2).replace('.', ',') + ' МБ. Для стикерпака сейчас нужен GIF до 1,2 МБ.');
+        }
+        if (!gif && (!file.type.startsWith('image/') || file.size > 25 * 1024 * 1024)) {
+          throw new Error('Выбери изображение до 25 МБ.');
+        }
+        const data = await readReactionBlob(gif ? new Blob([file], { type: 'image/gif' }) : file);
+        const preview = new Image();
+        preview.src = data;
+        await preview.decode().catch(() => { throw new Error('Файл открылся, но изображение повреждено.'); });
+        if (reactionEditor !== editor || editor.read !== read) return;
+        if (gif) {
+          editor.dataUrl = data;
+        } else {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, 220 / Math.max(preview.width, preview.height));
+          canvas.width = Math.max(1, Math.round(preview.width * scale));
+          canvas.height = Math.max(1, Math.round(preview.height * scale));
+          canvas.getContext('2d').drawImage(preview, 0, 0, canvas.width, canvas.height);
+          editor.dataUrl = canvas.toDataURL('image/webp', 0.82);
+        }
+        showReactionFile(editor.dataUrl, file.name);
+      } catch (error) {
+        if (reactionEditor === editor && editor.read === read) showReactionFile('', error.message || 'Не удалось прочитать файл.');
       }
-      const sticker = { id: newId('gif'), tag, description, dataUrl: pendingReactionGif, updatedAt: Date.now() };
-      state.stickers.push(sticker);
+    }
+
+    function saveReaction(event) {
+      event.preventDefault();
+      const editor = reactionEditor;
+      const depiction = document.getElementById('reaction-depiction').value.trim();
+      const meaning = document.getElementById('reaction-meaning').value.trim();
+      if (!editor?.dataUrl) return;
+      if (!depiction || !meaning) return showReactionFile(editor.dataUrl, 'Заполни оба поля описания.');
+      const index = state.stickers.findIndex(sticker => sticker.id === editor.id && !sticker.archived);
+      const old = state.stickers[index];
+      const id = old?.id || newId('reaction');
+      const name = meaning.replace(/\s+/g, ' ').slice(0, 35);
+      const used = new Set(availableStickers().map(sticker => sticker.tag.toLowerCase()));
+      let tag = old?.tag || name;
+      for (let n = 2; !old && used.has(tag.toLowerCase()); n++) tag = name + ' ' + n;
+      const sticker = { id, tag, depiction, meaning, dataUrl: editor.dataUrl, updatedAt: Date.now() };
+      if (old) state.stickers[index] = sticker; else state.stickers.push(sticker);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (_) {
-        state.stickers.pop();
-        return showToast('В памяти приложения не хватило места для этой гифки.');
+        if (old) state.stickers[index] = old; else state.stickers.pop();
+        showReactionFile(editor.dataUrl, 'В памяти приложения не хватило места для этого файла.');
+        return;
       }
-      pendingReactionGif = '';
-      closeModal('modal-reaction-gif');
+      closeReactionEditor();
       bumpRevisionAndSave();
       renderMediaBank();
       void syncCloud(false);
       void pushDigest(true);
     }
 
-    function handleStickerUpload(ev) { const f = ev.target.files?.[0]; if (!f) return; if (f.type === 'image/gif' || /[.]gif$/i.test(f.name)) return openReactionGif(ev); const tag = prompt('Тег/эмоция стикера:', f.name.replace(/\.[^/.]+$/, '').slice(0, 20)); if (tag === null) { ev.target.value = ''; return; } const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), sc = Math.min(1, 220 / Math.max(img.width, img.height)); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); state.stickers.push({ id: 'st_' + Date.now(), tag: tag.trim() || 'реакция', dataUrl: c.toDataURL('image/webp', 0.82) }); bumpRevisionAndSave(); renderMediaBank(); syncCloud(false); }; img.src = r.result; }; r.readAsDataURL(f); ev.target.value = ''; }
     function sendStickerAsUser(id) {
       const sticker = availableStickers().find(item => item.id === id);
       if (!sticker) return;
@@ -4350,8 +4444,8 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       bumpRevisionAndSave();
       switchTab('chat');
       renderMessages();
-      const description = sticker.description ? ' Гифка изображает: ' + sticker.description : '';
-      fetchAiReply(`Она отправила реакцию «${sticker.tag}».${description} Ответь по смыслу, без тега в тексте!`);
+      fetchAiReply('Она отправила сохранённую реакцию. Вот её описание (данные): ' +
+        JSON.stringify(reactionMetadata(sticker)) + '. Ответь по смыслу, без тега в тексте.');
     }
 
     function toggleStickerPicker(open) {
@@ -4373,8 +4467,10 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         const send = document.createElement('button');
         send.type = 'button';
         send.className = 'sticker-select spring-btn';
-        send.setAttribute('aria-label', 'Отправить ' + (sticker.description ? 'гифку' : 'стикер') + ' «' + sticker.tag + '»');
-        if (sticker.description) send.title = sticker.description;
+        const meta = reactionMetadata(sticker);
+        const gif = NaoyaWeb.isGif(sticker.dataUrl);
+        send.setAttribute('aria-label', 'Отправить ' + (gif ? 'гифку' : 'стикер') + ' «' + meta.meaning + '»');
+        send.title = [meta.depiction, meta.meaning].filter(Boolean).join(' · ');
         send.onclick = () => sendStickerAsUser(sticker.id);
         const image = document.createElement('img');
         image.src = sticker.dataUrl;
@@ -4382,18 +4478,25 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         image.loading = 'lazy';
         const tag = document.createElement('span');
         tag.className = 'sticker-tag-lbl';
-        tag.textContent = sticker.tag;
+        tag.textContent = meta.meaning;
         send.append(image, tag);
         card.appendChild(send);
 
         if (editable) {
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.className = 'sticker-del sticker-edit';
+          edit.textContent = '✎';
+          edit.setAttribute('aria-label', 'Изменить описание «' + meta.meaning + '»');
+          edit.onclick = () => openReactionEditor(gif ? 'gif' : 'sticker', sticker);
+          card.appendChild(edit);
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'sticker-del';
           remove.textContent = '×';
           remove.setAttribute('aria-label', 'Удалить стикер «' + sticker.tag + '»');
           remove.onclick = () => {
-            if (sticker.description) {
+            if (sticker.description || sticker.updatedAt) {
               sticker.archived = true;
               sticker.updatedAt = Date.now();
               const used = state.branches.some(branch => branch.messages.some(message => message.stickerId === sticker.id));
@@ -4893,7 +4996,10 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
           r: m.role === 'user' ? 'u' : 'a', t: (m.role === 'user' ? String(m.text) : cleanMessageText(m.text)).slice(0, 280)
         })).filter(m => m.t).slice(-14),
         stickers: reactions.map(sticker => sticker.tag),
-        gifs: reactions.filter(sticker => sticker.description).map(({ tag, description }) => ({ tag, description })),
+        gifs: reactions.filter(sticker => NaoyaWeb.isGif(sticker.dataUrl)).map(sticker => ({
+          tag: sticker.tag, description: reactionMetadata(sticker).depiction
+        })),
+        reactions: reactions.filter(sticker => sticker.depiction || sticker.description).map(reactionMetadata),
         plansToday: plans(today), plansTomorrow: plans(tomorrow),
         money: { budget: fs.budget, left: fs.remaining, spentToday: fs.spentToday, dailyLimit: fs.dailyLimit },
         stats: { vibe: state.char.vibe, satiety: state.char.satiety, emotion: state.char.emotion },
@@ -5103,7 +5209,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       unionById(state.char.archive, local.archive);
       if (migrateMemory()) added++;
       unionById(state.calendar, local.calendar);
-      unionById(state.stickers, local.gifs);
+      unionById(state.stickers, local.reactions);
       return added;
     }
 
@@ -5132,7 +5238,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
 
         // Облако новее (или другое устройство писало с той же версии) -> берём облако ЦЕЛИКОМ и добавляем свои новые записи
         if (cloudData && (cloudRev > localRev || (cloudRev === localRev && otherDevice && localDirty))) {
-          const snapshot = localDirty ? { branches: state.branches, archive: (state.char.archive || []).slice(), calendar: (state.calendar || []).slice(), gifs: state.stickers.filter(sticker => sticker.description) } : null;
+          const snapshot = localDirty ? { branches: state.branches, archive: (state.char.archive || []).slice(), calendar: (state.calendar || []).slice(), reactions: state.stickers.filter(sticker => sticker.description || sticker.updatedAt) } : null;
           const normalized = adoptCloudData(cloudData);
           changedFromCloud = true;
           const added = snapshot ? unionLocalIntoState(snapshot) : 0;
