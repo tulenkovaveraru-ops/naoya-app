@@ -32,7 +32,29 @@
       Boolean(publicUrl(raw) && /\.gif$/i.test(new URL(raw).pathname));
   }
 
-  function imagesFromMarkdown(markdown, source, query, gifOnly) {
+  function imageIdentity(raw) {
+    const safe = publicUrl(raw);
+    if (!safe) return '';
+    const url = new URL(safe);
+    url.hash = '';
+    if (url.hostname === 'i.kym-cdn.com') {
+      const match = url.pathname.match(/^\/(photos\/images|entries\/icons)\/[^/]+\/(\d+\/\d+\/\d+)\//);
+      if (match) return url.hostname + '/' + match[1] + '/' + match[2];
+    }
+    return url.href;
+  }
+
+  function unseenImages(candidates, previous = []) {
+    const seen = new Set(previous.map(imageIdentity).filter(Boolean));
+    return candidates.filter(candidate => {
+      const key = imageIdentity(candidate.url);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function imagesFromMarkdown(markdown, source, query, gifOnly, limit = 4) {
     const words = String(query || '').toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [];
     const matches = String(markdown).matchAll(/!\[([^\]\n]*)\]\((https:\/\/[^\s]+?)(?:\s+"[^"]*")?\)/gi);
     const candidates = [];
@@ -43,7 +65,7 @@
       const rank = words.filter(word => label.includes(word)).length * 3 + (alt && !/^image\s*\d*$/i.test(alt) ? 1 : 0);
       candidates.push({ url, source, rank });
     }
-    return candidates.sort((a, b) => b.rank - a.rank).slice(0, 4);
+    return candidates.sort((a, b) => b.rank - a.rank).slice(0, limit);
   }
 
   async function readPublicPage(source, fetcher) {
@@ -67,6 +89,14 @@
       const { hostname, pathname } = new URL(url);
       return hostname === 'i.kym-cdn.com' && pathname.startsWith('/entries/icons/original/') && rank >= 3;
     });
+  }
+
+  async function findNaoyaGallery(fetcher = fetch) {
+    const source = 'https://knowyourmeme.com/memes/naoya-hair-flip/photos';
+    const markdown = await readPublicPage(source, fetcher);
+    return imagesFromMarkdown(markdown, source, 'Naoya Zenin Jujutsu Kaisen', false, 100)
+      .filter(({ url }) => new URL(url).hostname === 'i.kym-cdn.com' &&
+        new URL(url).pathname.startsWith('/photos/images/original/') && !isGif(url));
   }
 
   async function findPageImages(sources, query, { gifOnly = false, fetcher = fetch } = {}) {
@@ -138,7 +168,7 @@
     return new Uint8Array(await new Blob(chunks).arrayBuffer());
   }
 
-  const api = { publicUrl, citations, directImage, isGif, findPageImages, findMemeImages, requestedMedia, chooseVisual, binaryGif };
+  const api = { publicUrl, citations, directImage, isGif, unseenImages, findPageImages, findMemeImages, findNaoyaGallery, requestedMedia, chooseVisual, binaryGif };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.NaoyaWeb = api;
 })(globalThis);
