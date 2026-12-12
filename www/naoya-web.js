@@ -46,21 +46,36 @@
     return candidates.sort((a, b) => b.rank - a.rank).slice(0, 4);
   }
 
+  async function readPublicPage(source, fetcher) {
+    try {
+      const res = await fetcher('https://r.jina.ai/' + source, {
+        headers: { Accept: 'text/plain' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000)
+      });
+      return res.ok ? (await res.text()).slice(0, 140000) : '';
+    } catch { return ''; }
+  }
+
+  async function findMemeImages(topic, fetcher = fetch) {
+    const query = String(topic || '').trim().slice(0, 100);
+    const firstWord = query.toLowerCase().match(/[\p{L}\p{N}]{4,}/u)?.[0];
+    if (!firstWord) return [];
+    const source = 'https://knowyourmeme.com/search?' + new URLSearchParams({ q: query });
+    const markdown = await readPublicPage(source, fetcher);
+    return imagesFromMarkdown(markdown, source, query, false).filter(({ url, rank }) => {
+      const { hostname, pathname } = new URL(url);
+      return hostname === 'i.kym-cdn.com' && pathname.startsWith('/entries/icons/original/') && rank >= 3;
+    });
+  }
+
   async function findPageImages(sources, query, { gifOnly = false, fetcher = fetch } = {}) {
     const links = [...new Set((sources || []).map(item => publicUrl(item?.url || item)).filter(Boolean))].slice(0, 4);
     const images = await Promise.all(links.map(async source => {
       const direct = directImage(source);
       if (direct) return !gifOnly || isGif(direct) ? [{ url: direct, source, rank: 1 }] : [];
-      try {
-        // The reader fetches public pages. The app does not open arbitrary URLs from the database.
-        const res = await fetcher('https://r.jina.ai/' + source, {
-          headers: { Accept: 'text/plain' },
-          redirect: 'error',
-          signal: AbortSignal.timeout(12000)
-        });
-        if (!res.ok) return [];
-        return imagesFromMarkdown((await res.text()).slice(0, 140000), source, query, gifOnly);
-      } catch { return []; }
+      const markdown = await readPublicPage(source, fetcher);
+      return imagesFromMarkdown(markdown, source, query, gifOnly);
     }));
     const ranked = images.flat().sort((a, b) => b.rank - a.rank);
     const sourcesSeen = new Set();
@@ -77,7 +92,7 @@
     const asks = /(?:найди|поищи|сыщи|пришли|покажи|кинь|скинь|дай|отправь|пошли|выбери)/u.test(value);
     if (!asks) return '';
     if (/(?:гиф|\bgif\b)/u.test(value)) return 'gif';
-    if (/(?:фото|картинк|изображени|скриншот|иллюстраци)/u.test(value)) return 'image';
+    if (/(?:фото|картинк|изображени|скриншот|иллюстраци|мем)/u.test(value)) return 'image';
     if (/(?:сайт|ссылк|страниц|официальн|документаци)/u.test(value)) return 'site';
     return '';
   }
@@ -123,7 +138,7 @@
     return new Uint8Array(await new Blob(chunks).arrayBuffer());
   }
 
-  const api = { publicUrl, citations, isGif, findPageImages, requestedMedia, chooseVisual, binaryGif };
+  const api = { publicUrl, citations, directImage, isGif, findPageImages, findMemeImages, requestedMedia, chooseVisual, binaryGif };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.NaoyaWeb = api;
 })(globalThis);

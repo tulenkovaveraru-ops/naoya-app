@@ -1324,7 +1324,7 @@ alter table public.naoya_state disable row level security;</div>
   <div id="toast" class="toast-banner"></div>
 
   <script src="memory.js"></script>
-  <script src="naoya-web.js?v=visual-review"></script>
+  <script src="naoya-web.js?v=image-discovery"></script>
   <script>
     const LEGACY_PORTRAIT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
@@ -2573,8 +2573,12 @@ alter table public.naoya_state disable row level security;</div>
           }
           const query = String(act.query).slice(0, 500);
           const discoveryQuery = typeof act.searchQuery === 'string' && act.searchQuery.trim() ? act.searchQuery.trim() : query;
-          const candidates = await NaoyaWeb.findPageImages(webSources, discoveryQuery, { gifOnly });
-          if (candidates.length < 3) candidates.push(...await findCommonsImages(discoveryQuery, gifOnly));
+          const [pageImages, memeImages] = await Promise.all([
+            NaoyaWeb.findPageImages(webSources, discoveryQuery, { gifOnly }),
+            !gifOnly && act.memeTopic ? NaoyaWeb.findMemeImages(act.memeTopic) : []
+          ]);
+          const candidates = [...new Map([...memeImages, ...pageImages].map(candidate => [candidate.url, candidate])).values()];
+          if (candidates.length < 3 && !memeImages.length) candidates.push(...await findCommonsImages(discoveryQuery, gifOnly));
           if (!candidates.length) {
             if (sourceId) confirmations.push(gifOnly ? 'Поиск не нашёл гифок по этому запросу.' : 'Поиск не нашёл картинок по этому запросу.');
             continue;
@@ -2716,8 +2720,8 @@ alter table public.naoya_state disable row level security;</div>
       }
       const mediaRequest = state.config.webLinks !== false && !localGif && requested;
       const visualRequest = mediaRequest === 'image' || mediaRequest === 'gif';
-      const selfReference = visualRequest && /(?:с(?:о)? (?:самим )?(?:собой|тобой)|себя|про тебя|тво(?:ё|е) (?:лицо|фото))/i.test(visualText)
-        ? '\nДля поиска по этому запросу: Наоя Дзэнин (Naoya Zenin), Jujutsu Kaisen.' : '';
+      const aboutNaoya = visualRequest && /(?:с(?:о)? (?:самим )?(?:собой|тобой)|себя|про тебя|тво(?:ё|е) (?:лицо|фото))/iu.test(visualText);
+      const selfReference = aboutNaoya ? '\nДля поиска по этому запросу: Наоя Дзэнин (Naoya Zenin), Jujutsu Kaisen.' : '';
       const archiveSummary = formatMemoriesForPrompt(selectMemories(currentTopic, latestTopics.join(' '))) || 'подходящих записей нет';
 
       const totalKcal = getTodayKcal();
@@ -2807,7 +2811,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         web: !localGif && Boolean(opts.enableWebSearch || mediaRequest),
         initiative: Boolean(opts.isProactive),
         forceSearch: Boolean(mediaRequest),
-        gifSearch: mediaRequest === 'gif'
+        gifSearch: mediaRequest === 'gif', imageSearch: mediaRequest === 'image'
       });
         const raw = data.choices?.[0]?.message?.content || '';
         if (!String(raw).trim()) throw new Error('модель вернула пустой ответ');
@@ -2831,7 +2835,9 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         if (gifStill && replies.length) replies[0] = 'Вижу один кадр гифки. ' + replies[0];
         const modelId = actualModelId(data);
         const webSources = NaoyaWeb.citations(data.choices?.[0]?.message?.annotations);
-        const imageSources = [...webSources, ...extractUrlsFromText(mediaText || '').map(url => ({ url }))];
+        const mediaLinks = visualRequest ? extractUrlsFromText(raw.replace(/\\/g, ''))
+          .map(NaoyaWeb.directImage).filter(Boolean).slice(0, 4) : [];
+        const imageSources = [...mediaLinks, ...webSources, ...extractUrlsFromText(mediaText || '')];
         if (localGif) {
           parsed.actions = parsed.actions.filter(action => !['find_gif', 'find_image', 'send_sticker'].includes(action.type) ||
             action.type === 'send_sticker' && pickStickerByTag(action.tag, true));
@@ -2858,7 +2864,9 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
         }
         if (visualRequest) {
           const query = visualText + selfReference;
-          parsed.actions = [{ type: mediaRequest === 'gif' ? 'find_gif' : 'find_image', query, searchQuery: imageAction?.query }];
+          const memeTopic = aboutNaoya ? 'Naoya Zenin' : /мем/iu.test(visualText) ? imageAction?.query : '';
+          parsed.actions = [{ type: mediaRequest === 'gif' ? 'find_gif' : 'find_image', query,
+            searchQuery: imageAction?.query || (aboutNaoya ? 'Naoya Zenin Jujutsu Kaisen' : ''), memeTopic }];
           replies = [];
         } else if (imageAction && !opts.isProactive && !opts.replay && !opts.syntheticUserTurn && state.config.webLinks !== false) {
           // A media answer is only shown after the attachment search has resolved.
@@ -3948,11 +3956,11 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       return Object.assign(new Error(description), { status, upstream, accountLimit, retryAfter });
     }
 
-    async function requestChat(route, messages, { task, web, initiative, forceSearch = false, gifSearch = false }) {
+    async function requestChat(route, messages, { task, web, initiative, forceSearch = false, gifSearch = false, imageSearch = false }) {
       const body = { model: route.model, messages, max_tokens: task === 'complex' ? 4096 : initiative ? 440 : 1800 };
       if (web && state.config.allowPaidAi !== false) {
         if (route.provider === 'openrouter' && forceSearch) {
-          body.plugins = [{ id: 'web', max_results: 4, search_prompt: gifSearch ? 'Найди по запросу анимированные GIF. Предпочитай страницы с оригиналом и прямые .gif ссылки.' : 'Найди прямые открытые страницы и укажи проверенные источники.' }];
+          body.plugins = [{ id: 'web', max_results: 4, search_prompt: gifSearch ? 'Найди по запросу анимированные GIF. Предпочитай страницы с оригиналом и прямые .gif ссылки.' : imageSearch ? 'Найди страницы с публично доступными изображениями. Предпочитай страницы, где видно нужное изображение, и возвращай URL оригиналов в ответе, если они доступны.' : 'Найди прямые открытые страницы и укажи проверенные источники.' }];
         } else {
           body.tools = [{ type: route.provider + ':web_search', parameters: { max_results: 4, max_uses: 1 } }];
         }
