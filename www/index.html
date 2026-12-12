@@ -580,7 +580,7 @@
     .msg-flash .bubble { animation: msgFlash 1.1s ease 2; }
     @keyframes msgFlash { 0%,100% { box-shadow: 0 0 0 0 rgba(181,155,121,0); } 50% { box-shadow: 0 0 0 7px rgba(181,155,121,0.55); } }
   </style>
-  <link rel="stylesheet" href="retro.css?v=masthead-2" />
+  <link rel="stylesheet" href="retro.css?v=model-picker" />
 </head>
 <body class="pal-04" data-tab="chat">
   <div class="paper-grain-overlay"></div>
@@ -1229,18 +1229,19 @@
           <div id="notif-diag" style="font-size:11.5px; opacity:0.8; margin-top:6px; line-height:1.4;"></div>
         </div>
 
-        <div class="editorial-block cream">
+        <div class="editorial-block cream model-settings">
           <div class="settings-section-title">
             <span><img class="section-art" src="assets/journal/chip.webp" alt="" draggable="false">Модели и расходы</span>
           </div>
           <label class="field-label" for="cfg-or-key">Ключ OpenRouter</label>
           <input type="password" id="cfg-or-key" class="text-input" placeholder="sk-or-v1-…" autocomplete="off" />
-          <label class="field-label" for="cfg-model-access">Код доступа к серверу моделей</label>
-          <input type="password" id="cfg-model-access" class="text-input" autocomplete="off" />
+          <div id="cfg-aitunnel-access" hidden>
+            <label class="field-label" for="cfg-model-access">Код подключения AITUNNEL</label>
+            <input type="password" id="cfg-model-access" class="text-input" autocomplete="off" aria-describedby="cfg-model-access-help" />
+            <p id="cfg-model-access-help" class="model-hint">Нужен только для AITUNNEL через твой сервер Наои. Код задаётся в Supabase, ключ AITUNNEL хранится там же.</p>
+          </div>
           <div id="cfg-model-routes"></div>
           <label class="toggle-row"><span>Разрешить платные запросы к выбранным моделям</span><input type="checkbox" id="cfg-paid-ai" /></label>
-          <button type="button" class="soft-btn" onclick="loadModelCatalog()">Загрузить каталог OpenRouter</button>
-          <div id="cfg-model-catalog-status" role="status"></div>
           <div id="cfg-model-usage"></div>
         </div>
 
@@ -3407,7 +3408,19 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       vision: ['deepseek-v4-flash-vision-exp'],
       image: []
     };
-    let openRouterCatalog = [];
+    const MODEL_GROUPS = ['Рекомендуемые', 'Бесплатные', 'Платные'];
+    const MODEL_SEARCH_ALIASES = new Map([
+      ['дипсик', 'deepseek'], ['джемини', 'gemini'], ['клод', 'claude'],
+      ['квен', 'qwen'], ['гемма', 'gemma'], ['флакс', 'flux']
+    ]);
+    const MODEL_RECOMMENDATIONS = {
+      chat: ['openrouter/free', 'deepseek/deepseek-chat-v3-0324'],
+      complex: ['deepseek/deepseek-r1-0528', 'openrouter/free'],
+      vision: ['google/gemma-4-26b-a4b-it:free', 'google/gemma-4-31b-it:free'],
+      image: ['black-forest-labs/flux.2-klein-4b']
+    };
+    const FREE_ROUTER_ENTRY = { id: 'openrouter/free', name: 'Автовыбор бесплатной модели', architecture: { output_modalities: ['text'] } };
+    let openRouterCatalog = [FREE_ROUTER_ENTRY], openRouterRefresh = null, catalogState = '';
     function selectedRoute(task) {
       const explicit = state.config.modelRoutes?.[task];
       if (explicit) return explicit;
@@ -3440,65 +3453,169 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       container.innerHTML = Object.entries(MODEL_TASKS).map(([task, title]) => `
         <fieldset class="model-route">
           <legend>${title}</legend>
-          <select class="select-input" aria-label="Провайдер" id="model-provider-${task}" onchange="populateModelChoices('${task}')">
+          <select class="select-input" aria-label="Провайдер для ${title.toLowerCase()}" id="model-provider-${task}">
             <option value="openrouter">OpenRouter</option><option value="aitunnel">AITUNNEL</option>
           </select>
-          <input type="search" class="text-input" aria-label="Поиск или ID модели" id="model-id-${task}" list="model-list-${task}" placeholder="Найти модель или ввести ID">
-          <datalist id="model-list-${task}"></datalist>
+          <input type="hidden" id="model-id-${task}" />
+          <details class="model-picker" id="model-picker-${task}">
+            <summary><span id="model-label-${task}">Выбрать модель</span></summary>
+            <div class="model-picker-panel">
+              <input type="search" class="text-input" id="model-search-${task}" aria-label="Поиск модели" placeholder="Поиск по названию" />
+              <div id="model-results-${task}" class="model-results"></div>
+            </div>
+          </details>
         </fieldset>`).join('');
       for (const task of Object.keys(MODEL_TASKS)) {
         const route = selectedRoute(task);
-        document.getElementById(`model-provider-${task}`).value = route.provider;
+        const provider = document.getElementById(`model-provider-${task}`);
+        const picker = document.getElementById(`model-picker-${task}`);
+        const search = document.getElementById(`model-search-${task}`);
+        provider.value = route.provider;
         document.getElementById(`model-id-${task}`).value = route.model;
-        populateModelChoices(task);
-      }
-    }
-
-    function populateModelChoices(task) {
-      const route = readModelRoute(task);
-      const datalist = document.getElementById(`model-list-${task}`);
-      const recommendations = task === 'chat' || task === 'complex'
-        ? ['deepseek/deepseek-chat-v3-0324', 'deepseek/deepseek-r1-0528'] : [];
-      let choices = AITUNNEL_MODELS[task].map(id => [id, 'Рекомендуемая']);
-      if (route.provider === 'openrouter') {
-        const eligible = openRouterCatalog.filter(m => {
-          const inputs = m.architecture?.input_modalities ?? [];
-          const outputs = m.architecture?.output_modalities ?? [];
-          if (task === 'image') return outputs.includes('image');
-          if (task === 'vision') return inputs.includes('image') && outputs.includes('text');
-          return !outputs.length || outputs.includes('text');
+        updateModelLabel(task);
+        provider.addEventListener('change', () => {
+          chooseModel(task, '');
+          search.value = '';
+          updateModelAccess();
         });
-        choices = eligible.map(m => {
-          const free = isFreeRoute({ provider: 'openrouter', model: m.id });
-          const price = m.pricing?.prompt != null ? ` · $${Number(m.pricing.prompt) * 1e6} / $${Number(m.pricing.completion) * 1e6} за 1 млн` : '';
-          const label = recommendations.includes(m.id) ? 'Рекомендуемая · ' : free ? 'Бесплатная · ' : '';
-          return [m.id, label + (m.name || m.id) + (free ? '' : price), recommendations.includes(m.id) ? 0 : free ? 1 : 2];
-        }).sort((a, b) => a[2] - b[2]);
+        picker.addEventListener('toggle', () => {
+          if (!picker.open) return;
+          document.querySelectorAll('.model-picker[open]').forEach(other => { if (other !== picker) other.open = false; });
+          renderModelChoices(task);
+          if (readModelRoute(task).provider === 'openrouter') void loadModelCatalog();
+        });
+        search.addEventListener('input', () => renderModelChoices(task));
       }
-      datalist.replaceChildren(...choices.map(([id, label]) => {
-        const option = document.createElement('option');
-        option.value = id; option.label = label;
-        return option;
-      }));
+      updateModelAccess();
     }
 
-    async function loadModelCatalog() {
-      const status = document.getElementById('cfg-model-catalog-status');
-      status.textContent = 'Загружаю каталог…';
-      try {
-        const results = await Promise.all(['models', 'images/models'].map(async path => {
-          const res = await fetch('https://openrouter.ai/api/v1/' + path, { signal: AbortSignal.timeout(10000) });
-          if (!res.ok) return [];
-          return (await res.json()).data || [];
-        }).map(p => p.catch(() => [])));
-        const images = results[1].map(m => ({ ...m, architecture: { ...m.architecture, output_modalities: ['image'] } }));
-        openRouterCatalog = [...new Map([...results[0], ...images].filter(m => m.id).map(m => [m.id, m])).values()];
-        if (!openRouterCatalog.length) throw new Error('catalog unavailable');
-        Object.keys(MODEL_TASKS).forEach(populateModelChoices);
-        status.textContent = 'Выбери модель из подсказок или введи её ID.';
-      } catch (_) {
-        status.textContent = 'Каталог сейчас недоступен. ID модели можно ввести вручную.';
+    function updateModelAccess() {
+      document.getElementById('cfg-aitunnel-access').hidden = !Object.keys(MODEL_TASKS).some(task => readModelRoute(task).provider === 'aitunnel');
+    }
+
+    function modelChoices(task, provider) {
+      if (provider === 'aitunnel') return AITUNNEL_MODELS[task].map(id => ({
+        id, name: ({ 'deepseek-chat-v3-0324': 'DeepSeek V3 (0324)', 'deepseek-r1-0528': 'DeepSeek R1 (0528)', 'deepseek-v4-flash-vision-exp': 'DeepSeek V4 Flash Vision' })[id],
+        group: 0, free: false
+      }));
+      const recommendations = MODEL_RECOMMENDATIONS[task];
+      return openRouterCatalog.filter(model => {
+        const inputs = model.architecture?.input_modalities ?? [];
+        const outputs = model.architecture?.output_modalities ?? [];
+        if (task === 'image') return outputs.includes('image');
+        if (task === 'vision') return inputs.includes('image') && outputs.includes('text');
+        return !outputs.length || outputs.includes('text');
+      }).map(model => {
+        const free = isFreeRoute({ provider, model: model.id });
+        const position = recommendations.indexOf(model.id);
+        return { id: model.id, name: (model.name || model.id).replace(/\s*\(free\)$/i, ''), free, position, group: position >= 0 ? 0 : free ? 1 : 2 };
+      }).sort((a, b) => a.group - b.group || (a.group === 0 ? a.position - b.position : a.name.localeCompare(b.name)));
+    }
+
+    function updateModelLabel(task) {
+      const { provider, model } = readModelRoute(task);
+      const entry = modelChoices(task, provider).find(item => item.id === model);
+      const label = document.getElementById(`model-label-${task}`);
+      label.textContent = entry?.name || model || 'Выбрать модель';
+      label.title = label.textContent;
+    }
+
+    function chooseModel(task, model) {
+      document.getElementById(`model-id-${task}`).value = model;
+      updateModelLabel(task);
+      const picker = document.getElementById(`model-picker-${task}`);
+      if (picker.open) {
+        picker.open = false;
+        picker.querySelector('summary').focus();
       }
+    }
+
+    function renderModelChoices(task) {
+      const { provider, model } = readModelRoute(task);
+      const results = document.getElementById(`model-results-${task}`);
+      const search = document.getElementById(`model-search-${task}`).value.trim();
+      const words = search.toLowerCase().split(/\s+/).filter(Boolean).map(word => MODEL_SEARCH_ALIASES.get(word) || word);
+      const choices = modelChoices(task, provider).filter(item => words.every(word => (item.name + ' ' + item.id).toLowerCase().includes(word)));
+      results.replaceChildren();
+      function addOption(label, id, type = '') {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'model-option';
+        button.setAttribute('aria-pressed', String(id === model));
+        button.append(label);
+        if (type) {
+          const badge = document.createElement('span');
+          badge.className = 'model-price';
+          badge.textContent = type;
+          button.append(badge);
+        }
+        button.onclick = () => chooseModel(task, id);
+        results.append(button);
+      }
+      if (provider === 'openrouter' && catalogState !== 'live') {
+        const note = document.createElement('p');
+        note.className = 'model-hint';
+        note.textContent = catalogState === 'cached' ? 'Показан сохранённый каталог. Доступность может измениться.' : 'Обновляю список моделей…';
+        results.append(note);
+      }
+      MODEL_GROUPS.forEach((title, group) => {
+        const entries = choices.filter(item => item.group === group);
+        if (!entries.length) return;
+        const heading = document.createElement('h4');
+        heading.textContent = title;
+        results.append(heading);
+        for (const item of entries) addOption(item.name, item.id, item.free ? 'Бесплатная' : 'Платная');
+      });
+      if (!choices.length) {
+        const empty = document.createElement('p');
+        empty.className = 'model-hint';
+        empty.textContent = search ? 'По этому запросу ничего не нашлось.' : 'В этом списке пока нет моделей для задачи.';
+        results.append(empty);
+      }
+      if (search && /^[\w./:~-]+$/.test(search) && !choices.some(item => item.id === search) && (search.includes('/') || provider === 'aitunnel' && search.includes('-'))) {
+        addOption('Использовать ID ' + search, search);
+      }
+      if (model) addOption('Снять выбор', '');
+    }
+
+    function loadModelCatalog() {
+      if (openRouterRefresh) return openRouterRefresh;
+      function update(catalog, status) {
+        const merged = new Map(catalog.filter(model => typeof model?.id === 'string').map(model => [model.id, model]));
+        merged.set(FREE_ROUTER_ENTRY.id, FREE_ROUTER_ENTRY);
+        openRouterCatalog = [...merged.values()];
+        catalogState = status;
+        for (const task of Object.keys(MODEL_TASKS)) {
+          updateModelLabel(task);
+          if (document.getElementById(`model-picker-${task}`).open) renderModelChoices(task);
+        }
+      }
+      async function get(url) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+        if (!res.ok) throw new Error('catalog unavailable');
+        return res.json();
+      }
+      openRouterRefresh = (async () => {
+        const fallback = get('model-catalog.json?v=1').then(models => update(models, 'cached')).catch(() => {
+          if (!catalogState) update([], 'cached');
+        });
+        const live = Promise.all(['models', 'images/models'].map(path => get('https://openrouter.ai/api/v1/' + path).catch(() => null)));
+        await fallback;
+        const [general, images] = await live;
+        if (!general?.data?.length && !images?.data?.length) return;
+        const latest = new Map(openRouterCatalog.filter(model => {
+          const image = model.architecture?.output_modalities?.includes('image');
+          return image ? !images?.data?.length : !general?.data?.length;
+        }).map(model => [model.id, model]));
+        for (const model of general?.data || []) latest.set(model.id, model);
+        for (const model of images?.data || []) {
+          const existing = latest.get(model.id);
+          const outputs = [...new Set([...(existing?.architecture?.output_modalities || []), 'image'])];
+          latest.set(model.id, { ...existing, ...model, architecture: { ...model.architecture, output_modalities: outputs } });
+        }
+        update([...latest.values()], general?.data?.length && images?.data?.length ? 'live' : 'cached');
+      })();
+      return openRouterRefresh;
     }
 
     function renderModelUsage() {
@@ -4303,6 +4420,7 @@ ${state.config.webLinks !== false ? '- Если просит найти карт
       document.getElementById('cfg-model-access').value = state.config.modelAccess || '';
       document.getElementById('cfg-paid-ai').checked = state.config.allowPaidAi !== false;
       renderModelRoutes();
+      if (Object.keys(MODEL_TASKS).some(task => readModelRoute(task).provider === 'openrouter')) void loadModelCatalog();
       renderModelUsage();
       document.getElementById('cfg-auto-initiative').checked = state.config.autoInitiative !== false;
       document.getElementById('cfg-effects').checked = state.config.effects !== false;
