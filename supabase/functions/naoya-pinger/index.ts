@@ -1,4 +1,5 @@
 import "../../../www/naoya-web.js";
+import { sampleGif } from "./gif-frames.ts";
 
 // Supabase Edge Function: naoya-pinger
 // По выбранному расписанием времени решает, стоит ли Наое написать первым.
@@ -11,11 +12,13 @@ import "../../../www/naoya-web.js";
 // SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY Supabase подставляет сам.
 
 type SourceLink = { url: string; title: string };
-type Initiative = { text: string; sticker: string; imageQuery: string; searchQuery: string };
+type Initiative = { text: string; sticker: string; imageQuery: string; gifQuery: string; searchQuery: string };
 const web = (globalThis as typeof globalThis & {
   NaoyaWeb: {
     citations(input: unknown): SourceLink[];
-    findPageImage(sources: SourceLink[], query: string): Promise<{ url: string; source: string } | null>;
+    findPageImages(sources: SourceLink[], query: string, options: { gifOnly: boolean }): Promise<SourceLink[]>;
+    chooseVisual(candidates: SourceLink[], query: string, inspect: (content: unknown[]) => Promise<string>, frames: (url: string) => Promise<string[]>): Promise<{ url: string; source: string; caption: string; gif: boolean } | null>;
+    binaryGif(response: Response): Promise<Uint8Array>;
   };
 }).NaoyaWeb;
 const env = (k: string) => Deno.env.get(k) || '';
@@ -107,7 +110,7 @@ function shouldPing(digest: any, nowMs: number, lastPingMs: number, quiet = env(
 function parseModelReply(raw: string): Initiative {
   const clean = String(raw || '').replace(/```json|```/gi, '').trim();
   const a = clean.indexOf('{'), b = clean.lastIndexOf('}');
-  const blank = { text: '', sticker: '', imageQuery: '', searchQuery: '' };
+  const blank = { text: '', sticker: '', imageQuery: '', gifQuery: '', searchQuery: '' };
   if (a !== -1 && b > a) {
     try {
       const proposed = JSON.parse(clean.slice(a, b + 1));
@@ -115,6 +118,7 @@ function parseModelReply(raw: string): Initiative {
         text: typeof proposed?.text === 'string' ? proposed.text.trim().slice(0, 300) : '',
         sticker: typeof proposed?.sticker === 'string' ? proposed.sticker.trim().slice(0, 100) : '',
         imageQuery: typeof proposed?.image_query === 'string' ? proposed.image_query.trim().slice(0, 140) : '',
+        gifQuery: typeof proposed?.gif_query === 'string' ? proposed.gif_query.trim().slice(0, 140) : '',
         searchQuery: typeof proposed?.search_query === 'string' ? proposed.search_query.trim().slice(0, 140) : '',
       };
     } catch { return blank; }
@@ -122,7 +126,7 @@ function parseModelReply(raw: string): Initiative {
   return { ...blank, text: clean.slice(0, 300) };
 }
 
-interface RecentPing { text?: string; sticker?: string; created_at: string; attachment?: { image?: string; links?: SourceLink[] } }
+interface RecentPing { text?: string; sticker?: string; created_at: string; attachment?: { image?: string; gif?: boolean; links?: SourceLink[] } }
 interface Memory { date: string; category: string; text: string }
 function initiativeMemory(archive: unknown, recent: Array<{ r: string; t: string }>, now: number): Memory | undefined {
   if (!Array.isArray(archive)) return;
@@ -144,8 +148,8 @@ async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Mem
   const sys = `${d.persona || ''}
 
 Ты выбираешь, уместно ли сейчас самому написать Кави. Учитывай последние реплики, время и то, что ты уже присылал. Не угадывай, видела ли она сообщения. Если на текст не было ответа, иногда уместен один подходящий стикер или находка вместо очередного текста. Иногда весь день удачно молчать и позже коротко пожелать спокойной ночи. Это варианты поведения, а не распорядок дня. Переход между формами должен быть уместен. Без упрёков и одинаковых повторов.
-Если есть конкретный повод найти публичную картинку по теме, укажи короткий запрос в image_query. Если хочешь прислать именно сайт, укажи в search_query, какой сайт нужен. Эти поля заполняй только для редкой уместной находки, без имён пользователя, частной переписки или личных данных. Картинку и ссылку добавит приложение, если найдёт. Не утверждай, что уже нашёл их. Напоминания о делах идут отдельно.
-Верни только JSON {"text":"короткая реплика или пусто","sticker":"тег или пусто","image_query":"","search_query":""}. Пустые поля означают паузу. Доступные теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
+Если есть конкретный повод найти публичную картинку по теме, укажи короткий запрос в image_query. Если к ситуации лучше подходит гифка как реакция, укажи короткий запрос в gif_query. Если хочешь прислать именно сайт, укажи в search_query, какой сайт нужен. Эти поля заполняй только для редкой уместной находки, без имён пользователя, частной переписки или личных данных. Картинку или гифку приложение добавит после просмотра кадров, ссылку — если найдёт. Не утверждай, что уже нашёл их. Напоминания о делах идут отдельно.
+Верни только JSON {"text":"короткая реплика или пусто","sticker":"тег или пусто","image_query":"","gif_query":"","search_query":""}. Пустые поля означают паузу. Доступные теги: ${(d.stickers || []).join(', ') || 'нет'}.`;
   const lines = [
     `Местное время: ${hhmm}`,
     `Инициативных сообщений после последней реплики Кави: ${unanswered.length}.`,
@@ -153,12 +157,12 @@ async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Mem
     'Последние реплики главного чата:',
     ...(d.recent || []).slice(-8).map((m: any) => `${m.r === 'u' ? 'Кави' : 'Наоя'}: ${m.t}`),
     'Недавние инициативные сообщения:',
-    ...pings.slice(0, 6).map(ping => `${localClock(d, Date.parse(ping.created_at)).day} — ${String(ping.text || '').slice(0, 160)} ${ping.sticker ? '[стикер ' + ping.sticker + ']' : ''}${ping.attachment?.image ? ' [картинка]' : ''}`)
+    ...pings.slice(0, 6).map(ping => `${localClock(d, Date.parse(ping.created_at)).day} — ${String(ping.text || '').slice(0, 160)} ${ping.sticker ? '[стикер ' + ping.sticker + ']' : ''}${ping.attachment?.image ? (ping.attachment.gif ? ' [гифка]' : ' [картинка]') : ''}`)
   ];
   const provider = env('NAOYA_BACKGROUND_PROVIDER') || 'openrouter';
   const defaultModel = provider === 'aitunnel' ? 'deepseek-chat-v3-0324' : d.allowPaidAi === false ? 'openrouter/free' : 'deepseek/deepseek-chat';
   const model = env('NAOYA_BACKGROUND_MODEL') || defaultModel;
-  const blank = { text: '', sticker: '', imageQuery: '', searchQuery: '' };
+  const blank = { text: '', sticker: '', imageQuery: '', gifQuery: '', searchQuery: '' };
   if (d.allowPaidAi === false && !(provider === 'openrouter' && (model === 'openrouter/free' || model.endsWith(':free')))) return blank;
 
   const apiKey = env(provider === 'aitunnel' ? 'AITUNNEL_API_KEY' : 'OPENROUTER_API_KEY');
@@ -176,22 +180,43 @@ async function generate(d: any, nowMs: number, pings: RecentPing[], memory?: Mem
     return data?.choices?.[0]?.message;
   };
   const msg = parseModelReply((await ask({ max_tokens: 420, messages: [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }] }, 'initiative'))?.content || '');
-  const attachment: { image?: string; source?: string; links?: SourceLink[] } = {};
-  const query = msg.imageQuery || msg.searchQuery;
-  if (query && d.webLinks === true && d.allowPaidAi !== false) {
+  const attachment: { image?: string; source?: string; gif?: boolean; caption?: string; links?: SourceLink[] } = {};
+  const query = msg.gifQuery || msg.imageQuery || msg.searchQuery;
+  const visual = Boolean(msg.gifQuery || msg.imageQuery);
+  const visionProvider = d.vision?.provider === 'aitunnel' ? 'aitunnel' : 'openrouter';
+  const visionKey = env(visionProvider === 'aitunnel' ? 'AITUNNEL_API_KEY' : 'OPENROUTER_API_KEY');
+  const visionModel = typeof d.vision?.model === 'string' ? d.vision.model : '';
+  if (query && d.webLinks === true && d.allowPaidAi !== false && (!visual || (visionKey && visionModel))) {
     try {
       const search = provider === 'aitunnel'
         ? { tools: [{ type: 'aitunnel:web_search', parameters: { max_results: 4, max_uses: 1 } }] }
         : { plugins: [{ id: 'web', max_results: 4 }] };
+      const target = msg.gifQuery ? 'страницы с анимированными GIF и прямые ссылки .gif' : 'публичные сайты';
       const found = await ask({
-        ...search, max_tokens: 240, messages: [{ role: 'user', content: `Найди публичные сайты по этому запросу и верни источники. ${query}` }]
+        ...search, max_tokens: 240, messages: [{ role: 'user', content: `Найди ${target} по запросу и верни источники. ${query}` }]
       }, 'initiative_web_search');
       const sources = web.citations(found?.annotations);
-      if (msg.imageQuery) {
-        const image = await web.findPageImage(sources, query);
-        if (image) { attachment.image = image.url; attachment.source = image.source; }
+      if (visual) {
+        const candidates = await web.findPageImages(sources, query, { gifOnly: Boolean(msg.gifQuery) });
+        const image = await web.chooseVisual(candidates, query, async content => {
+          const visionEndpoint = visionProvider === 'aitunnel' ? 'https://api.aitunnel.ru/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+          const res = await fetch(visionEndpoint, {
+            method: 'POST', headers: { Authorization: 'Bearer ' + visionKey, 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(27_000),
+            body: JSON.stringify({ model: visionModel, max_tokens: 400, messages: [{ role: 'user', content }] })
+          });
+          if (!res.ok) throw new Error('initiative vision HTTP ' + res.status);
+          const data = await res.json();
+          return data?.choices?.[0]?.message?.content || '';
+        }, async url => {
+          const host = new URL(url).hostname;
+          if (!/^(?:media(?:[0-9]+)?\.giphy\.com|media(?:[0-9]+)?\.tenor\.com|upload\.wikimedia\.org)$/.test(host)) return [];
+          const res = await fetch(url, { signal: AbortSignal.timeout(6000), redirect: 'error' });
+          return sampleGif(await web.binaryGif(res));
+        });
+        if (image) Object.assign(attachment, { image: image.url, source: image.source, gif: image.gif, caption: image.caption });
       } else if (sources.length) attachment.links = sources.slice(0, 2);
-    } catch { /* The original message can still be sent if enrichment fails. */ }
+    } catch { /* Optional media must not invalidate an independent message. */ }
   }
   return { ...msg, attachment };
 }
@@ -240,7 +265,7 @@ async function handler(req: Request): Promise<Response> {
     const access = await getAccessToken(sa);
     const attempts = await Promise.all(tokens.map(async token => {
       try {
-        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || (attachment?.image ? 'Прислал картинку' : attachment?.links ? 'Прислал ссылку' : 'Прислал стикер'), inboxId);
+        const result = await sendFcm(access, sa.project_id, token, digest.name || 'Наоя', msg.text || (attachment?.image ? (attachment.gif ? 'Прислал гифку' : 'Прислал картинку') : attachment?.links ? 'Прислал ссылку' : 'Прислал стикер'), inboxId);
         console.info(JSON.stringify({ event: 'naoya_push_result', inboxId, ...result }));
         return { token, ok: result.ok, dead: result.errorCode === 'UNREGISTERED' };
       } catch {
